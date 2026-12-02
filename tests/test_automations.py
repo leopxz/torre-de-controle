@@ -93,7 +93,7 @@ def test_get_unknown_automation_returns_404(client: TestClient) -> None:
     response = client.get("/automations/99999")
 
     assert response.status_code == 404
-    assert response.json()["detail"] == "Automation not found"
+    assert response.json()["detail"] == "Automation 99999 not found"
 
 
 def test_get_automation_with_invalid_id_returns_422(client: TestClient) -> None:

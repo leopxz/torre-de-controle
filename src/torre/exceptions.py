@@ -16,3 +16,20 @@ class AutomationNameConflictError(TorreError):
     def __init__(self, name: str) -> None:
         super().__init__(f"Automation named '{name}' already exists")
         self.name = name
+
+
+class RunNotFoundError(TorreError):
+    """A execução procurada não existe."""
+
+    def __init__(self, run_id: int) -> None:
+        super().__init__(f"Run {run_id} not found")
+        self.run_id = run_id
+
+
+class RunAlreadyFinishedError(TorreError):
+    """A execução já terminou e não pode mudar de estado."""
+
+    def __init__(self, run_id: int, status: str) -> None:
+        super().__init__(f"Run {run_id} already finished with status '{status}'")
+        self.run_id = run_id
+        self.status = status
