@@ -42,3 +42,14 @@ def test_delete_removes_automation(session: Session) -> None:
     repo.delete(automation)
 
     assert repo.get(automation_id) is None
+
+
+def test_get_by_name_finds_automation(session: Session) -> None:
+    repo = SqlAlchemyAutomationRepository(session)
+    repo.add(_new_automation("elogio-diario"))
+
+    found = repo.get_by_name("elogio-diario")
+
+    assert found is not None
+    assert found.name == "elogio-diario"
+    assert repo.get_by_name("nao-existe") is None
