@@ -2,8 +2,11 @@ from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
 from torre.exceptions import (
+    ApiKeyNotFoundError,
     AutomationNameConflictError,
     AutomationNotFoundError,
+    ForbiddenError,
+    InvalidApiKeyError,
     InvalidCredentialsError,
     RunAlreadyFinishedError,
     RunNotFoundError,
@@ -15,10 +18,13 @@ from torre.exceptions import (
 _STATUS_BY_ERROR: dict[type[TorreError], int] = {
     AutomationNotFoundError: status.HTTP_404_NOT_FOUND,
     RunNotFoundError: status.HTTP_404_NOT_FOUND,
+    ApiKeyNotFoundError: status.HTTP_404_NOT_FOUND,
     AutomationNameConflictError: status.HTTP_409_CONFLICT,
     RunAlreadyFinishedError: status.HTTP_409_CONFLICT,
     UserEmailConflictError: status.HTTP_409_CONFLICT,
     InvalidCredentialsError: status.HTTP_401_UNAUTHORIZED,
+    InvalidApiKeyError: status.HTTP_401_UNAUTHORIZED,
+    ForbiddenError: status.HTTP_403_FORBIDDEN,
 }
 
 
@@ -28,8 +34,10 @@ def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(TorreError)
     async def handle_torre_error(request: Request, exc: TorreError) -> JSONResponse:
         status_code = _STATUS_BY_ERROR.get(type(exc), status.HTTP_400_BAD_REQUEST)
-        # O padrão HTTP pede este cabeçalho em toda resposta 401.
-        headers = {"WWW-Authenticate": "Bearer"} if status_code == 401 else None
+        # O cabeçalho "Bearer" só vale para o login de pessoas, não para API keys.
+        headers = (
+            {"WWW-Authenticate": "Bearer"} if isinstance(exc, InvalidCredentialsError) else None
+        )
         return JSONResponse(
             status_code=status_code,
             content={"detail": str(exc)},

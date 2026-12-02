@@ -1,24 +1,29 @@
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordBearer
+from fastapi.security import APIKeyHeader, OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
 from torre.db import get_session
-from torre.models import User
+from torre.exceptions import InvalidApiKeyError
+from torre.models import ApiKey, User
+from torre.repositories.api_keys import SqlAlchemyApiKeyRepository
 from torre.repositories.automations import SqlAlchemyAutomationRepository
 from torre.repositories.runs import SqlAlchemyRunRepository
 from torre.repositories.users import SqlAlchemyUserRepository
 from torre.security import decode_access_token
+from torre.services.api_keys import ApiKeyService
 from torre.services.automations import AutomationService
 from torre.services.runs import RunService
 from torre.services.users import UserService
 
 SessionDep = Annotated[Session, Depends(get_session)]
 
-# Diz ao FastAPI (e ao Swagger) que o token vem do cabeçalho "Authorization: Bearer ...",
-# e que ele é obtido na rota /auth/token.
+# Pessoas: token JWT no cabeçalho "Authorization: Bearer ...", obtido em /auth/token.
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/token")
+
+# Robôs: chave no cabeçalho "X-API-Key". O auto_error=False deixa a gente decidir a resposta.
+api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 
 
 def get_automation_service(session: SessionDep) -> AutomationService:
@@ -39,8 +44,16 @@ def get_user_service(session: SessionDep) -> UserService:
     return UserService(SqlAlchemyUserRepository(session))
 
 
+def get_api_key_service(session: SessionDep) -> ApiKeyService:
+    """Monta o service de chaves com os repositórios reais."""
+    return ApiKeyService(
+        api_keys=SqlAlchemyApiKeyRepository(session),
+        automations=SqlAlchemyAutomationRepository(session),
+    )
+
+
 def get_current_user(token: Annotated[str, Depends(oauth2_scheme)], session: SessionDep) -> User:
-    """Descobre quem está fazendo a requisição, a partir do token."""
+    """Descobre qual pessoa está fazendo a requisição, a partir do token."""
     unauthorized = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Could not validate credentials",
@@ -58,4 +71,18 @@ def get_current_user(token: Annotated[str, Depends(oauth2_scheme)], session: Ses
 AutomationServiceDep = Annotated[AutomationService, Depends(get_automation_service)]
 RunServiceDep = Annotated[RunService, Depends(get_run_service)]
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
+ApiKeyServiceDep = Annotated[ApiKeyService, Depends(get_api_key_service)]
 CurrentUserDep = Annotated[User, Depends(get_current_user)]
+
+
+def get_current_api_key(
+    raw_key: Annotated[str | None, Depends(api_key_header)],
+    service: ApiKeyServiceDep,
+) -> ApiKey:
+    """Descobre qual robô está fazendo a requisição, a partir da chave."""
+    if not raw_key:
+        raise InvalidApiKeyError()
+    return service.authenticate(raw_key)
+
+
+CurrentApiKeyDep = Annotated[ApiKey, Depends(get_current_api_key)]
