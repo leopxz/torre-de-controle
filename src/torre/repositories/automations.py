@@ -1,0 +1,42 @@
+from collections.abc import Sequence
+from typing import Protocol
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from torre.models import Automation
+
+
+class AutomationRepository(Protocol):
+    """Contrato: o que a regra de negócio precisa do armazenamento, sem saber qual é."""
+
+    def add(self, automation: Automation) -> Automation: ...
+
+    def get(self, automation_id: int) -> Automation | None: ...
+
+    def list_all(self) -> Sequence[Automation]: ...
+
+    def delete(self, automation: Automation) -> None: ...
+
+
+class SqlAlchemyAutomationRepository:
+    """Implementação com SQLAlchemy: funciona com PostgreSQL, SQL Server e outros."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def add(self, automation: Automation) -> Automation:
+        self._session.add(automation)
+        self._session.commit()
+        self._session.refresh(automation)
+        return automation
+
+    def get(self, automation_id: int) -> Automation | None:
+        return self._session.get(Automation, automation_id)
+
+    def list_all(self) -> Sequence[Automation]:
+        return self._session.scalars(select(Automation).order_by(Automation.id)).all()
+
+    def delete(self, automation: Automation) -> None:
+        self._session.delete(automation)
+        self._session.commit()
