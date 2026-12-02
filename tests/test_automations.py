@@ -93,7 +93,7 @@ def test_get_unknown_automation_returns_404(client: TestClient) -> None:
     response = client.get("/automations/99999")
 
     assert response.status_code == 404
-    assert response.json()["detail"] == "Automation not found"
+    assert response.json()["detail"] == "Automation 99999 not found"
 
 
 def test_get_automation_with_invalid_id_returns_422(client: TestClient) -> None:
@@ -119,3 +119,12 @@ def test_delete_unknown_automation_returns_404(client: TestClient) -> None:
     response = client.delete("/automations/99999")
 
     assert response.status_code == 404
+
+
+def test_create_automation_with_duplicate_name_returns_409(client: TestClient) -> None:
+    _create(client, name="elogio-diario")
+
+    response = client.post("/automations", json={**VALID_PAYLOAD, "name": "elogio-diario"})
+
+    assert response.status_code == 409
+    assert "elogio-diario" in response.json()["detail"]

@@ -33,3 +33,28 @@ class AutomationRead(AutomationCreate):
     id: int
     active: bool
     created_at: datetime
+
+
+class RunStatus(StrEnum):
+    RUNNING = "running"
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
+
+
+class RunFail(BaseModel):
+    """O que o cliente envia ao registrar uma falha."""
+
+    error_message: str = Field(min_length=1, max_length=2000)
+
+
+class RunRead(BaseModel):
+    """O que a API devolve sobre uma execução."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    automation_id: int
+    status: RunStatus
+    started_at: datetime
+    finished_at: datetime | None
+    error_message: str | None

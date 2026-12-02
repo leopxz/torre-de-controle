@@ -1,0 +1,35 @@
+class TorreError(Exception):
+    """Erro base da Torre: toda regra de negócio violada herda daqui."""
+
+
+class AutomationNotFoundError(TorreError):
+    """A automação procurada não existe."""
+
+    def __init__(self, automation_id: int) -> None:
+        super().__init__(f"Automation {automation_id} not found")
+        self.automation_id = automation_id
+
+
+class AutomationNameConflictError(TorreError):
+    """Já existe uma automação com esse nome."""
+
+    def __init__(self, name: str) -> None:
+        super().__init__(f"Automation named '{name}' already exists")
+        self.name = name
+
+
+class RunNotFoundError(TorreError):
+    """A execução procurada não existe."""
+
+    def __init__(self, run_id: int) -> None:
+        super().__init__(f"Run {run_id} not found")
+        self.run_id = run_id
+
+
+class RunAlreadyFinishedError(TorreError):
+    """A execução já terminou e não pode mudar de estado."""
+
+    def __init__(self, run_id: int, status: str) -> None:
+        super().__init__(f"Run {run_id} already finished with status '{status}'")
+        self.run_id = run_id
+        self.status = status
