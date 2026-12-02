@@ -11,6 +11,7 @@ from torre.main import app
 from torre.models import User
 from torre.repositories.users import SqlAlchemyUserRepository
 from torre.schemas import UserCreate
+from torre.security import create_access_token
 from torre.services.users import UserService
 
 TEST_DATABASE_URL = os.environ.get(
@@ -69,11 +70,7 @@ def user(session: Session, user_password: str) -> User:
 
 
 @pytest.fixture
-def auth_headers(client: TestClient, user: User, user_password: str) -> dict[str, str]:
+def auth_headers(user: User) -> dict[str, str]:
     """Cabeçalho de autorização de um usuário logado."""
-    response = client.post(
-        "/auth/token",
-        data={"username": user.email, "password": user_password},
-    )
-    token = response.json()["access_token"]
+    token = create_access_token(str(user.id))
     return {"Authorization": f"Bearer {token}"}

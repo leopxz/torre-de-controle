@@ -1,4 +1,12 @@
+import pytest
 from fastapi.testclient import TestClient
+
+
+@pytest.fixture
+def client(client: TestClient, auth_headers: dict[str, str]) -> TestClient:
+    """Neste arquivo, todas as chamadas já vão autenticadas."""
+    client.headers.update(auth_headers)
+    return client
 
 
 def _create_automation(client: TestClient, name: str = "monitor-incidentes") -> int:

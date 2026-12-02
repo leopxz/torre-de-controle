@@ -3,6 +3,14 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+
+@pytest.fixture
+def client(client: TestClient, auth_headers: dict[str, str]) -> TestClient:
+    """Neste arquivo, todas as chamadas já vão autenticadas."""
+    client.headers.update(auth_headers)
+    return client
+
+
 VALID_PAYLOAD: dict[str, object] = {
     "name": "monitor-incidentes",
     "platform": "python",
