@@ -8,6 +8,26 @@ on:
 jobs:
   qualidade:
     runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: torre
+          POSTGRES_PASSWORD: torre_dev
+          POSTGRES_DB: torre_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U torre -d torre_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql+psycopg://torre:torre_dev@localhost:5432/torre_test
+      TEST_DATABASE_URL: postgresql+psycopg://torre:torre_dev@localhost:5432/torre_test
+
     steps:
       - name: Baixar o código
         uses: actions/checkout@v4
@@ -28,6 +48,11 @@ jobs:
 
       - name: Tipos
         run: uv run mypy src tests
+
+      - name: Migrations
+        run: |
+          uv run alembic upgrade head
+          uv run alembic check
 
       - name: Testes
         run: uv run pytest -v

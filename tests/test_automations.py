@@ -3,10 +3,6 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from torre.main import app
-
-client = TestClient(app)
-
 VALID_PAYLOAD: dict[str, object] = {
     "name": "monitor-incidentes",
     "platform": "python",
@@ -14,7 +10,7 @@ VALID_PAYLOAD: dict[str, object] = {
 }
 
 
-def _create(**overrides: object) -> dict[str, Any]:
+def _create(client: TestClient, **overrides: object) -> dict[str, Any]:
     response = client.post("/automations", json={**VALID_PAYLOAD, **overrides})
     assert response.status_code == 201
     body: dict[str, Any] = response.json()
@@ -24,7 +20,7 @@ def _create(**overrides: object) -> dict[str, Any]:
 # --- Cadastro ---
 
 
-def test_create_automation_returns_201() -> None:
+def test_create_automation_returns_201(client: TestClient) -> None:
     response = client.post("/automations", json=VALID_PAYLOAD)
 
     assert response.status_code == 201
@@ -44,7 +40,9 @@ def test_create_automation_returns_201() -> None:
         ("heartbeat_interval_min", 1441),
     ],
 )
-def test_create_automation_rejects_invalid_data(field: str, invalid_value: object) -> None:
+def test_create_automation_rejects_invalid_data(
+    client: TestClient, field: str, invalid_value: object
+) -> None:
     payload = {**VALID_PAYLOAD, field: invalid_value}
 
     response = client.post("/automations", json=payload)
@@ -52,7 +50,7 @@ def test_create_automation_rejects_invalid_data(field: str, invalid_value: objec
     assert response.status_code == 422
 
 
-def test_create_automation_requires_platform() -> None:
+def test_create_automation_requires_platform(client: TestClient) -> None:
     payload = {k: v for k, v in VALID_PAYLOAD.items() if k != "platform"}
 
     response = client.post("/automations", json=payload)
@@ -60,7 +58,7 @@ def test_create_automation_requires_platform() -> None:
     assert response.status_code == 422
 
 
-def test_create_automation_ignores_client_id() -> None:
+def test_create_automation_ignores_client_id(client: TestClient) -> None:
     payload = {**VALID_PAYLOAD, "id": 999}
 
     response = client.post("/automations", json=payload)
@@ -72,9 +70,9 @@ def test_create_automation_ignores_client_id() -> None:
 # --- Listar e consultar ---
 
 
-def test_list_automations_returns_all() -> None:
-    _create(name="automacao-a")
-    _create(name="automacao-b")
+def test_list_automations_returns_all(client: TestClient) -> None:
+    _create(client, name="automacao-a")
+    _create(client, name="automacao-b")
 
     response = client.get("/automations")
 
@@ -82,8 +80,8 @@ def test_list_automations_returns_all() -> None:
     assert len(response.json()) == 2
 
 
-def test_get_automation_returns_it() -> None:
-    created = _create()
+def test_get_automation_returns_it(client: TestClient) -> None:
+    created = _create(client)
 
     response = client.get(f"/automations/{created['id']}")
 
@@ -91,14 +89,14 @@ def test_get_automation_returns_it() -> None:
     assert response.json()["name"] == created["name"]
 
 
-def test_get_unknown_automation_returns_404() -> None:
+def test_get_unknown_automation_returns_404(client: TestClient) -> None:
     response = client.get("/automations/99999")
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Automation not found"
 
 
-def test_get_automation_with_invalid_id_returns_422() -> None:
+def test_get_automation_with_invalid_id_returns_422(client: TestClient) -> None:
     response = client.get("/automations/abc")
 
     assert response.status_code == 422
@@ -107,8 +105,8 @@ def test_get_automation_with_invalid_id_returns_422() -> None:
 # --- Excluir ---
 
 
-def test_delete_automation_removes_it() -> None:
-    created = _create()
+def test_delete_automation_removes_it(client: TestClient) -> None:
+    created = _create(client)
 
     delete_response = client.delete(f"/automations/{created['id']}")
     get_response = client.get(f"/automations/{created['id']}")
@@ -117,7 +115,7 @@ def test_delete_automation_removes_it() -> None:
     assert get_response.status_code == 404
 
 
-def test_delete_unknown_automation_returns_404() -> None:
+def test_delete_unknown_automation_returns_404(client: TestClient) -> None:
     response = client.delete("/automations/99999")
 
     assert response.status_code == 404
