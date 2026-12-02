@@ -14,6 +14,8 @@ class AutomationRepository(Protocol):
 
     def get(self, automation_id: int) -> Automation | None: ...
 
+    def get_by_name(self, name: str) -> Automation | None: ...
+
     def list_all(self) -> Sequence[Automation]: ...
 
     def delete(self, automation: Automation) -> None: ...
@@ -33,6 +35,10 @@ class SqlAlchemyAutomationRepository:
 
     def get(self, automation_id: int) -> Automation | None:
         return self._session.get(Automation, automation_id)
+
+    def get_by_name(self, name: str) -> Automation | None:
+        statement = select(Automation).where(Automation.name == name)
+        return self._session.scalars(statement).first()
 
     def list_all(self) -> Sequence[Automation]:
         return self._session.scalars(select(Automation).order_by(Automation.id)).all()

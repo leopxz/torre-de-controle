@@ -1,0 +1,30 @@
+from fastapi import APIRouter, status
+
+from torre.api.deps import AutomationServiceDep
+from torre.schemas import AutomationCreate, AutomationRead
+
+router = APIRouter(prefix="/automations", tags=["automations"])
+
+
+@router.post("", status_code=status.HTTP_201_CREATED, summary="Cadastra uma automação")
+def create_automation(payload: AutomationCreate, service: AutomationServiceDep) -> AutomationRead:
+    return AutomationRead.model_validate(service.create(payload))
+
+
+@router.get("", summary="Lista as automações")
+def list_automations(service: AutomationServiceDep) -> list[AutomationRead]:
+    return [AutomationRead.model_validate(a) for a in service.list_all()]
+
+
+@router.get("/{automation_id}", summary="Consulta uma automação")
+def get_automation(automation_id: int, service: AutomationServiceDep) -> AutomationRead:
+    return AutomationRead.model_validate(service.get(automation_id))
+
+
+@router.delete(
+    "/{automation_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Exclui uma automação",
+)
+def delete_automation(automation_id: int, service: AutomationServiceDep) -> None:
+    service.delete(automation_id)
