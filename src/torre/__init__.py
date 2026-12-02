@@ -1,2 +1,1 @@
-def main() -> None:
-    print("Hello from torre!")
+"""Torre de Controle: plataforma para registrar, executar e monitorar automações."""
