@@ -78,3 +78,10 @@ class UserRead(BaseModel):
     full_name: str
     is_active: bool
     created_at: datetime
+
+
+class Token(BaseModel):
+    """Resposta do login."""
+
+    access_token: str
+    token_type: str = "bearer"

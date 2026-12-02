@@ -8,11 +8,17 @@ from sqlalchemy.orm import Session
 
 from torre.db import Base, get_session
 from torre.main import app
+from torre.models import User
+from torre.repositories.users import SqlAlchemyUserRepository
+from torre.schemas import UserCreate
+from torre.services.users import UserService
 
 TEST_DATABASE_URL = os.environ.get(
     "TEST_DATABASE_URL",
     "postgresql+psycopg://torre:torre_dev@localhost:5433/torre_test",
 )
+
+TEST_USER_PASSWORD = "senha-forte-123"
 
 
 @pytest.fixture(scope="session")
@@ -42,3 +48,32 @@ def client(session: Session) -> Iterator[TestClient]:
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def user_password() -> str:
+    """A senha do usuário de testes."""
+    return TEST_USER_PASSWORD
+
+
+@pytest.fixture
+def user(session: Session, user_password: str) -> User:
+    """Uma pessoa cadastrada no banco de testes."""
+    service = UserService(SqlAlchemyUserRepository(session))
+    data = UserCreate(
+        email="leo@torre.dev",
+        full_name="Leonardo Paixão",
+        password=user_password,
+    )
+    return service.register(data)
+
+
+@pytest.fixture
+def auth_headers(client: TestClient, user: User, user_password: str) -> dict[str, str]:
+    """Cabeçalho de autorização de um usuário logado."""
+    response = client.post(
+        "/auth/token",
+        data={"username": user.email, "password": user_password},
+    )
+    token = response.json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}

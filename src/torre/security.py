@@ -1,4 +1,10 @@
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import jwt
 from pwdlib import PasswordHash
+
+from torre.settings import get_settings
 
 _password_hash = PasswordHash.recommended()
 
@@ -15,3 +21,30 @@ def hash_password(password: str) -> str:
 def verify_password(password: str, password_hash: str) -> bool:
     """Confere se a senha digitada corresponde ao hash guardado."""
     return _password_hash.verify(password, password_hash)
+
+
+def create_access_token(subject: str) -> str:
+    """Gera um JWT assinado para o usuário, com validade limitada."""
+    settings = get_settings()
+    now = datetime.now(UTC)
+    payload: dict[str, Any] = {
+        "sub": subject,
+        "iat": now,
+        "exp": now + timedelta(minutes=settings.access_token_expire_minutes),
+    }
+    return jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
+
+
+def decode_access_token(token: str) -> str | None:
+    """Devolve o 'sub' se o token for válido e não expirado; senão, None."""
+    settings = get_settings()
+    try:
+        payload = jwt.decode(
+            token,
+            settings.jwt_secret_key,
+            algorithms=[settings.jwt_algorithm],
+        )
+    except jwt.InvalidTokenError:
+        return None
+    subject = payload.get("sub")
+    return subject if isinstance(subject, str) else None
