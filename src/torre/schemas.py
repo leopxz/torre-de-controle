@@ -1,7 +1,7 @@
 from datetime import datetime
 from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
 class Platform(StrEnum):
@@ -58,3 +58,23 @@ class RunRead(BaseModel):
     started_at: datetime
     finished_at: datetime | None
     error_message: str | None
+
+
+class UserCreate(BaseModel):
+    """Dados para cadastrar uma pessoa."""
+
+    email: EmailStr
+    full_name: str = Field(min_length=3, max_length=100)
+    password: str = Field(min_length=8, max_length=128)
+
+
+class UserRead(BaseModel):
+    """O que a API devolve sobre uma pessoa. Nunca inclui a senha nem o hash."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    email: EmailStr
+    full_name: str
+    is_active: bool
+    created_at: datetime

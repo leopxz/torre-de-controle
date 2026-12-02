@@ -33,3 +33,18 @@ class RunAlreadyFinishedError(TorreError):
         super().__init__(f"Run {run_id} already finished with status '{status}'")
         self.run_id = run_id
         self.status = status
+
+
+class UserEmailConflictError(TorreError):
+    """Já existe um usuário com esse e-mail."""
+
+    def __init__(self, email: str) -> None:
+        super().__init__(f"User with email '{email}' already exists")
+        self.email = email
+
+
+class InvalidCredentialsError(TorreError):
+    """E-mail ou senha incorretos."""
+
+    def __init__(self) -> None:
+        super().__init__("Incorrect email or password")
