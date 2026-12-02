@@ -11,4 +11,4 @@ def test_health_retorna_ok() -> None:
 
     # Assert
     assert resposta.status_code == 200
-    assert resposta.json() == {"status": "ok"}  
+    assert resposta.json() == {"status": "ok"}
