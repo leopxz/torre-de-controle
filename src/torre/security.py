@@ -1,3 +1,5 @@
+import hashlib
+import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -11,6 +13,8 @@ _password_hash = PasswordHash.recommended()
 # Hash de uma senha qualquer, usado quando o e-mail não existe,
 # para o login levar o mesmo tempo nos dois casos (evita ataque de tempo).
 DUMMY_HASH = _password_hash.hash("senha-ficticia-para-tempo-constante")
+
+API_KEY_PREFIX = "torre_"
 
 
 def hash_password(password: str) -> str:
@@ -48,3 +52,13 @@ def decode_access_token(token: str) -> str | None:
         return None
     subject = payload.get("sub")
     return subject if isinstance(subject, str) else None
+
+
+def generate_api_key() -> str:
+    """Gera uma chave nova: o prefixo da Torre + 32 bytes aleatórios."""
+    return API_KEY_PREFIX + secrets.token_urlsafe(32)
+
+
+def hash_api_key(key: str) -> str:
+    """SHA-256 da chave: sempre o mesmo resultado para a mesma chave."""
+    return hashlib.sha256(key.encode()).hexdigest()
