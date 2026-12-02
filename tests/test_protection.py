@@ -25,3 +25,15 @@ def test_health_stays_open(client: TestClient) -> None:
     response = client.get("/health")
 
     assert response.status_code == 200
+
+
+def test_list_runs_without_login_returns_401(client: TestClient) -> None:
+    response = client.get("/automations/1/runs")
+
+    assert response.status_code == 401
+
+
+def test_create_api_key_without_login_returns_401(client: TestClient) -> None:
+    response = client.post("/automations/1/api-keys", json={"name": "robo-teste"})
+
+    assert response.status_code == 401
