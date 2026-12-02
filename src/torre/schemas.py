@@ -85,3 +85,28 @@ class Token(BaseModel):
 
     access_token: str
     token_type: str = "bearer"
+
+
+class ApiKeyCreate(BaseModel):
+    """Dados para gerar uma chave nova."""
+
+    name: str = Field(min_length=3, max_length=100, examples=["vm2-agendador"])
+
+
+class ApiKeyRead(BaseModel):
+    """O que a API mostra sobre uma chave. Nunca inclui a chave nem o hash."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    automation_id: int
+    name: str
+    prefix: str
+    created_at: datetime
+    revoked_at: datetime | None
+
+
+class ApiKeyCreated(ApiKeyRead):
+    """Resposta da criação: a única vez em que a chave completa aparece."""
+
+    key: str

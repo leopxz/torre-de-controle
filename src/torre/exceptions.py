@@ -48,3 +48,25 @@ class InvalidCredentialsError(TorreError):
 
     def __init__(self) -> None:
         super().__init__("Incorrect email or password")
+
+
+class ApiKeyNotFoundError(TorreError):
+    """A chave procurada não existe."""
+
+    def __init__(self, api_key_id: int) -> None:
+        super().__init__(f"API key {api_key_id} not found")
+        self.api_key_id = api_key_id
+
+
+class InvalidApiKeyError(TorreError):
+    """A chave enviada não existe ou foi revogada."""
+
+    def __init__(self) -> None:
+        super().__init__("Invalid or revoked API key")
+
+
+class ForbiddenError(TorreError):
+    """Quem chamou foi identificado, mas não pode fazer esta ação."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
