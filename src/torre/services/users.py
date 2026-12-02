@@ -1,0 +1,32 @@
+from torre.exceptions import InvalidCredentialsError, UserEmailConflictError
+from torre.models import User
+from torre.repositories.users import UserRepository
+from torre.schemas import UserCreate
+from torre.security import DUMMY_HASH, hash_password, verify_password
+
+
+class UserService:
+    """Regras de negócio de usuários: cadastro e autenticação."""
+
+    def __init__(self, repository: UserRepository) -> None:
+        self._repository = repository
+
+    def register(self, data: UserCreate) -> User:
+        email = data.email.strip().lower()
+        if self._repository.get_by_email(email) is not None:
+            raise UserEmailConflictError(email)
+        user = User(
+            email=email,
+            full_name=data.full_name,
+            password_hash=hash_password(data.password),
+        )
+        return self._repository.add(user)
+
+    def authenticate(self, email: str, password: str) -> User:
+        user = self._repository.get_by_email(email.strip().lower())
+        if user is None:
+            verify_password(password, DUMMY_HASH)  # mesmo tempo de resposta
+            raise InvalidCredentialsError()
+        if not user.is_active or not verify_password(password, user.password_hash):
+            raise InvalidCredentialsError()
+        return user

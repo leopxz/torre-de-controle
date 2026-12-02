@@ -27,6 +27,7 @@ jobs:
     env:
       DATABASE_URL: postgresql+psycopg://torre:torre_dev@localhost:5432/torre_test
       TEST_DATABASE_URL: postgresql+psycopg://torre:torre_dev@localhost:5432/torre_test
+      JWT_SECRET_KEY: chave-somente-para-o-ci-nao-usar-em-producao-0123456789
 
     steps:
       - name: Baixar o código

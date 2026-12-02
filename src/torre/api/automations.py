@@ -1,9 +1,14 @@
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Depends, status
 
-from torre.api.deps import AutomationServiceDep
+from torre.api.deps import AutomationServiceDep, get_current_user
 from torre.schemas import AutomationCreate, AutomationRead
 
-router = APIRouter(prefix="/automations", tags=["automations"])
+# Toda rota deste router exige login: a dependência roda antes de cada uma.
+router = APIRouter(
+    prefix="/automations",
+    tags=["automations"],
+    dependencies=[Depends(get_current_user)],
+)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, summary="Cadastra uma automação")
