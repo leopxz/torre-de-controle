@@ -5,17 +5,7 @@
 {% block conteudo %}
 <h1>{{ titulo }}</h1>
 
-<section class="cartao">
-  <h2>Status da Torre</h2>
-  <div id="status"
-       hx-get="/painel/status"
-       hx-trigger="load, every 5s"
-       hx-swap="innerHTML">
-    Carregando...
-  </div>
-</section>
-
-<section class="cartao">
-  <button hx-get="/painel/status" hx-target="#status">Atualizar agora</button>
-</section>
+<div id="dados" hx-get="/painel/dados" hx-trigger="every 10s" hx-swap="innerHTML">
+  {% include "partials/_dados.html" %}
+</div>
 {% endblock %}

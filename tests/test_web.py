@@ -1,6 +1,10 @@
-from fastapi.testclient import TestClient
+from datetime import UTC, datetime, timedelta
 
-from torre.models import User
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from torre.models import Automation, Run, User
+from torre.schemas import RunStatus
 
 
 def _login(client: TestClient, user: User, password: str) -> None:
@@ -58,8 +62,47 @@ def test_painel_with_session_shows_user(client: TestClient, user: User, user_pas
     assert user.full_name in response.text
 
 
-def test_status_without_session_asks_htmx_to_redirect(client: TestClient) -> None:
-    response = client.get("/painel/status")
+def test_painel_shows_automations_and_recent_runs(
+    client: TestClient, session: Session, user: User, user_password: str
+) -> None:
+    automation = Automation(name="robo-painel-teste", platform="python", heartbeat_interval_min=60)
+    session.add(automation)
+    session.commit()
+    agora = datetime.now(UTC)
+    session.add(
+        Run(
+            automation_id=automation.id,
+            status=RunStatus.FAILED,
+            started_at=agora - timedelta(minutes=2),
+            finished_at=agora - timedelta(minutes=1),
+            error_message="Timeout no portal fictício",
+        )
+    )
+    session.commit()
+    _login(client, user, user_password)
+
+    response = client.get("/painel")
+
+    assert response.status_code == 200
+    assert "robo-painel-teste" in response.text
+    assert "Falhando" in response.text
+    assert "Timeout no portal fictício" in response.text
+
+
+def test_dados_partial_returns_only_the_fragment(
+    client: TestClient, user: User, user_password: str
+) -> None:
+    _login(client, user, user_password)
+
+    response = client.get("/painel/dados")
+
+    assert response.status_code == 200
+    assert "Execuções hoje" in response.text
+    assert "<html" not in response.text
+
+
+def test_dados_without_session_asks_htmx_to_redirect(client: TestClient) -> None:
+    response = client.get("/painel/dados")
 
     assert response.headers["HX-Redirect"] == "/login"
 
