@@ -85,8 +85,7 @@ try:
     ...  # o trabalho de verdade da automação
     httpx.post(f"{TORRE}/runs/{run['id']}/finish", headers=HEADERS)
 except Exception as erro:
-    httpx.post(f"{TORRE}/runs/{run['id']}/fail", headers=HEADERS,
-               json={"error_message": str(erro)})
+    httpx.post(f"{TORRE}/runs/{run['id']}/fail", headers=HEADERS, json={"error_message": str(erro)})
     raise
 ```
 
