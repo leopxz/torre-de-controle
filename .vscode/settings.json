@@ -2,9 +2,9 @@
     "[python]": {
         "editor.defaultFormatter": "charliermarsh.ruff",
         "editor.formatOnSave": true,
-        "editor.codeActionsOnSave": {
-            "source.organizeImports": "explicit"
-        }
+        "editor.codeActionsOnSave": { "source.organizeImports": "explicit" }
     },
-    "files.insertFinalNewline": true
+    "files.insertFinalNewline": true,
+    // Salva sozinho quando você troca de arquivo ou de janela (por exemplo, ao ir para o terminal).
+    "files.autoSave": "onFocusChange"
 }

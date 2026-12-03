@@ -1,0 +1,90 @@
+<section class="cartao" id="chaves">
+  <h2>Chaves de API</h2>
+  <p class="ajuda">
+    O robô envia a chave no cabeçalho <code>X-API-Key</code> para registrar as execuções desta automação.
+  </p>
+
+  {% if nova_chave %}
+    <div class="chave-nova">
+      <strong>Copie a chave agora. Ela não será mostrada de novo.</strong>
+      <div class="chave-linha">
+        <code id="nova-chave">{{ nova_chave }}</code>
+        <button
+          type="button"
+          class="botao-secundario"
+          onclick="navigator.clipboard.writeText(document.getElementById('nova-chave').textContent); this.textContent = 'Copiada!'"
+        >Copiar</button>
+      </div>
+      <span class="ajuda">
+        Guarde num cofre de senhas ou nas variáveis de ambiente do robô. Nunca no código, num print ou num chat.
+      </span>
+    </div>
+  {% endif %}
+
+  {% if erro %}
+    <p class="mensagem-erro">{{ erro }}</p>
+  {% endif %}
+
+  <form
+    class="form-linha"
+    hx-post="/painel/automacoes/{{ automation.id }}/chaves"
+    hx-target="#chaves"
+    hx-swap="outerHTML"
+  >
+    <input
+      type="text"
+      name="nome"
+      placeholder="Nome da chave, ex.: servidor-de-producao"
+      required
+      minlength="3"
+      maxlength="100"
+    >
+    <button type="submit">Gerar chave</button>
+  </form>
+
+  {% if chaves %}
+    <div class="tabela-rolagem">
+      <table class="tabela">
+        <thead>
+          <tr>
+            <th>Nome</th>
+            <th>Prefixo</th>
+            <th>Criada em</th>
+            <th>Situação</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for chave in chaves %}
+            <tr>
+              <td>{{ chave.name }}</td>
+              <td><code>{{ chave.prefix }}…</code></td>
+              <td>{{ chave.created_at | hora_local }}</td>
+              <td>
+                {% if chave.revoked_at %}
+                  <span class="selo neutro">Revogada em {{ chave.revoked_at | hora_local }}</span>
+                {% else %}
+                  <span class="selo ok">Ativa</span>
+                {% endif %}
+              </td>
+              <td class="acoes">
+                {% if not chave.revoked_at %}
+                  <button
+                    type="button"
+                    class="botao-perigo"
+                    hx-post="/painel/automacoes/{{ automation.id }}/chaves/{{ chave.id }}/revogar"
+                    hx-target="#chaves"
+                    hx-swap="outerHTML"
+                    hx-confirm="Revogar a chave {{ chave.name }}? O robô que usa essa chave não vai mais conseguir registrar execuções."
+                  >Revogar</button>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="vazio">Nenhuma chave gerada ainda.</p>
+  {% endif %}
+</section>

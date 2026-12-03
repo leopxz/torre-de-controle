@@ -1,8 +1,15 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from torre.web.formatters import format_duration, format_local_time, format_percent
+from torre.models import Run
+from torre.schemas import RunStatus
+from torre.web.formatters import (
+    format_duration,
+    format_local_time,
+    format_percent,
+    format_run_duration,
+)
 
 
 @pytest.mark.parametrize(
@@ -17,6 +24,17 @@ from torre.web.formatters import format_duration, format_local_time, format_perc
 )
 def test_format_duration(seconds: float | None, expected: str) -> None:
     assert format_duration(seconds) == expected
+
+
+def test_format_run_duration() -> None:
+    inicio = datetime(2026, 12, 3, 15, 0, tzinfo=UTC)
+    finalizada = Run(
+        status=RunStatus.SUCCEEDED, started_at=inicio, finished_at=inicio + timedelta(seconds=65)
+    )
+    rodando = Run(status=RunStatus.RUNNING, started_at=inicio, finished_at=None)
+
+    assert format_run_duration(finalizada) == "1 min 05 s"
+    assert format_run_duration(rodando) == "—"
 
 
 @pytest.mark.parametrize(

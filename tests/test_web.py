@@ -1,9 +1,11 @@
+import re
 from datetime import UTC, datetime, timedelta
 
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from torre.models import Automation, Run, User
+from torre.models import ApiKey, Automation, Run, User
 from torre.schemas import RunStatus
 
 
@@ -14,6 +16,25 @@ def _login(client: TestClient, user: User, password: str) -> None:
         follow_redirects=False,
     )
     assert response.status_code == 303
+
+
+def _create_automation(session: Session, name: str = "robo-painel-teste") -> Automation:
+    automation = Automation(name=name, platform="python", heartbeat_interval_min=60)
+    session.add(automation)
+    session.commit()
+    return automation
+
+
+def _generate_key(client: TestClient, automation_id: int, nome: str = "chave-teste") -> str:
+    """Gera uma chave pela tela e devolve a chave crua, que aparece uma única vez."""
+    response = client.post(f"/painel/automacoes/{automation_id}/chaves", data={"nome": nome})
+    assert response.status_code == 200
+    match = re.search(r'id="nova-chave">([^<]+)<', response.text)
+    assert match is not None
+    return match.group(1)
+
+
+# --- Login e sessão ---
 
 
 def test_painel_without_session_redirects_to_login(client: TestClient) -> None:
@@ -53,6 +74,18 @@ def test_login_sets_httponly_session_cookie(
     assert "HttpOnly" in cookie
 
 
+def test_logout_ends_session(client: TestClient, user: User, user_password: str) -> None:
+    _login(client, user, user_password)
+
+    client.post("/logout", follow_redirects=False)
+    response = client.get("/painel", follow_redirects=False)
+
+    assert response.status_code == 303
+
+
+# --- Painel ---
+
+
 def test_painel_with_session_shows_user(client: TestClient, user: User, user_password: str) -> None:
     _login(client, user, user_password)
 
@@ -65,9 +98,7 @@ def test_painel_with_session_shows_user(client: TestClient, user: User, user_pas
 def test_painel_shows_automations_and_recent_runs(
     client: TestClient, session: Session, user: User, user_password: str
 ) -> None:
-    automation = Automation(name="robo-painel-teste", platform="python", heartbeat_interval_min=60)
-    session.add(automation)
-    session.commit()
+    automation = _create_automation(session)
     agora = datetime.now(UTC)
     session.add(
         Run(
@@ -87,6 +118,7 @@ def test_painel_shows_automations_and_recent_runs(
     assert "robo-painel-teste" in response.text
     assert "Falhando" in response.text
     assert "Timeout no portal fictício" in response.text
+    assert f"/painel/automacoes/{automation.id}" in response.text
 
 
 def test_dados_partial_returns_only_the_fragment(
@@ -107,17 +139,109 @@ def test_dados_without_session_asks_htmx_to_redirect(client: TestClient) -> None
     assert response.headers["HX-Redirect"] == "/login"
 
 
-def test_logout_ends_session(client: TestClient, user: User, user_password: str) -> None:
-    _login(client, user, user_password)
-
-    client.post("/logout", follow_redirects=False)
-    response = client.get("/painel", follow_redirects=False)
-
-    assert response.status_code == 303
-
-
 def test_static_css_is_served(client: TestClient) -> None:
     response = client.get("/static/painel.css")
 
     assert response.status_code == 200
     assert "--fundo" in response.text
+
+
+# --- Página da automação ---
+
+
+def test_automation_page_shows_details_and_keys_section(
+    client: TestClient, session: Session, user: User, user_password: str
+) -> None:
+    automation = _create_automation(session)
+    _login(client, user, user_password)
+
+    response = client.get(f"/painel/automacoes/{automation.id}")
+
+    assert response.status_code == 200
+    assert "robo-painel-teste" in response.text
+    assert "Chaves de API" in response.text
+    assert "Sem execuções" in response.text
+
+
+def test_automation_page_not_found(client: TestClient, user: User, user_password: str) -> None:
+    _login(client, user, user_password)
+
+    response = client.get("/painel/automacoes/99999")
+
+    assert response.status_code == 404
+    assert "Automação não encontrada" in response.text
+
+
+# --- Chaves pela tela ---
+
+
+def test_generated_key_is_shown_only_once(
+    client: TestClient, session: Session, user: User, user_password: str
+) -> None:
+    automation = _create_automation(session)
+    _login(client, user, user_password)
+
+    response = client.post(
+        f"/painel/automacoes/{automation.id}/chaves", data={"nome": "chave-teste"}
+    )
+    raw_key = re.search(r'id="nova-chave">([^<]+)<', response.text)
+    assert raw_key is not None
+    assert raw_key.group(1).startswith("torre_")
+    assert response.headers["Cache-Control"] == "no-store"
+
+    page = client.get(f"/painel/automacoes/{automation.id}")
+
+    assert raw_key.group(1) not in page.text  # a chave completa sumiu
+    assert raw_key.group(1)[:12] in page.text  # só o prefixo continua visível
+
+
+def test_key_generated_on_panel_works_on_the_api(
+    client: TestClient, session: Session, user: User, user_password: str
+) -> None:
+    automation = _create_automation(session)
+    _login(client, user, user_password)
+    raw_key = _generate_key(client, automation.id)
+
+    response = client.post(f"/automations/{automation.id}/runs", headers={"X-API-Key": raw_key})
+
+    assert response.status_code == 201
+
+
+def test_short_key_name_shows_error_in_the_fragment(
+    client: TestClient, session: Session, user: User, user_password: str
+) -> None:
+    automation = _create_automation(session)
+    _login(client, user, user_password)
+
+    response = client.post(f"/painel/automacoes/{automation.id}/chaves", data={"nome": "ab"})
+
+    assert response.status_code == 200  # 200 de propósito: o HTMX não troca respostas de erro
+    assert "precisa ter de 3 a 100 caracteres" in response.text
+
+
+def test_revoked_key_on_panel_is_refused_by_the_api(
+    client: TestClient, session: Session, user: User, user_password: str
+) -> None:
+    automation = _create_automation(session)
+    _login(client, user, user_password)
+    raw_key = _generate_key(client, automation.id)
+    api_key = session.scalars(select(ApiKey)).one()
+
+    response = client.post(f"/painel/automacoes/{automation.id}/chaves/{api_key.id}/revogar")
+
+    assert response.status_code == 200
+    assert "Revogada em" in response.text
+    api_response = client.post(f"/automations/{automation.id}/runs", headers={"X-API-Key": raw_key})
+    assert api_response.status_code == 401
+
+
+def test_key_actions_without_session_ask_htmx_to_redirect(
+    client: TestClient, session: Session
+) -> None:
+    automation = _create_automation(session)
+
+    response = client.post(
+        f"/painel/automacoes/{automation.id}/chaves", data={"nome": "chave-teste"}
+    )
+
+    assert response.headers["HX-Redirect"] == "/login"

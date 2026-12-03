@@ -4,18 +4,28 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Form, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
+from pydantic import ValidationError
 
-from torre.api.deps import SessionDep, UserServiceDep
-from torre.exceptions import InvalidCredentialsError
-from torre.models import User
+from torre.api.deps import (
+    ApiKeyServiceDep,
+    AutomationServiceDep,
+    RunServiceDep,
+    SessionDep,
+    UserServiceDep,
+)
+from torre.exceptions import AutomationNotFoundError, InvalidCredentialsError
+from torre.models import Automation, User
 from torre.repositories.dashboard import SqlAlchemyDashboardRepository
+from torre.schemas import ApiKeyCreate
 from torre.security import create_access_token
-from torre.services.dashboard import DashboardService
+from torre.services.api_keys import ApiKeyService
+from torre.services.dashboard import DashboardService, compute_health, utc_now
 from torre.settings import get_settings
 from torre.web.formatters import (
     format_duration,
     format_local_time,
     format_percent,
+    format_run_duration,
     health_badge,
     run_status_badge,
 )
@@ -25,6 +35,7 @@ templates = Jinja2Templates(directory=BASE_DIR / "templates")
 
 # Filtros: funções Python usadas nos templates com "|", por exemplo {{ segundos | duracao }}.
 templates.env.filters["duracao"] = format_duration
+templates.env.filters["duracao_execucao"] = format_run_duration
 templates.env.filters["porcentagem"] = format_percent
 templates.env.filters["hora_local"] = format_local_time
 templates.env.filters["selo_saude"] = health_badge
@@ -34,6 +45,7 @@ templates.env.filters["selo_execucao"] = run_status_badge
 router = APIRouter(include_in_schema=False)
 
 COOKIE_SESSAO = "torre_sessao"
+LIMITE_EXECUCOES_DETALHE = 20
 
 
 def usuario_logado(request: Request, service: UserServiceDep) -> User | None:
@@ -60,6 +72,30 @@ def _ir_para_login() -> RedirectResponse:
 def _sessao_expirada_htmx() -> Response:
     """Para pedidos do HTMX: manda o navegador inteiro para a página de login."""
     return Response(headers={"HX-Redirect": "/login"})
+
+
+def _render_chaves(
+    request: Request,
+    automation: Automation,
+    service: ApiKeyService,
+    *,
+    nova_chave: str | None = None,
+    erro: str | None = None,
+) -> Response:
+    """Devolve só a seção de chaves, que o HTMX troca na página."""
+    resposta = templates.TemplateResponse(
+        request,
+        "partials/_chaves.html",
+        {
+            "automation": automation,
+            "chaves": service.list_for_automation(automation.id),
+            "nova_chave": nova_chave,
+            "erro": erro,
+        },
+    )
+    # A chave nova aparece uma única vez: o navegador não deve guardar esta resposta.
+    resposta.headers["Cache-Control"] = "no-store"
+    return resposta
 
 
 # --- Login e logout ---
@@ -132,3 +168,90 @@ def dados_parcial(
     return templates.TemplateResponse(
         request, "partials/_dados.html", {"visao": service.overview()}
     )
+
+
+# --- Página de uma automação ---
+
+
+@router.get("/painel/automacoes/{automation_id}", response_class=HTMLResponse)
+def automacao_detalhe(
+    request: Request,
+    automation_id: int,
+    usuario: UsuarioLogadoDep,
+    automations: AutomationServiceDep,
+    runs: RunServiceDep,
+    api_keys: ApiKeyServiceDep,
+) -> Response:
+    if usuario is None:
+        return _ir_para_login()
+    try:
+        automation = automations.get(automation_id)
+    except AutomationNotFoundError:
+        return templates.TemplateResponse(
+            request,
+            "nao_encontrada.html",
+            {"usuario": usuario, "automation_id": automation_id},
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    execucoes = list(runs.list_for_automation(automation_id))[:LIMITE_EXECUCOES_DETALHE]
+    ultima = execucoes[0] if execucoes else None
+    return templates.TemplateResponse(
+        request,
+        "automacao.html",
+        {
+            "usuario": usuario,
+            "automation": automation,
+            "saude": compute_health(automation, ultima, utc_now()),
+            "execucoes": execucoes,
+            "chaves": api_keys.list_for_automation(automation_id),
+            "nova_chave": None,
+            "erro": None,
+        },
+    )
+
+
+@router.post("/painel/automacoes/{automation_id}/chaves", response_class=HTMLResponse)
+def chave_gerar(
+    request: Request,
+    automation_id: int,
+    usuario: UsuarioLogadoDep,
+    nome: Annotated[str, Form()],
+    automations: AutomationServiceDep,
+    api_keys: ApiKeyServiceDep,
+) -> Response:
+    if usuario is None:
+        return _sessao_expirada_htmx()
+    automation = automations.get(automation_id)
+    try:
+        # O schema da API valida o nome (de 3 a 100 caracteres): a regra fica num lugar só.
+        dados = ApiKeyCreate(name=nome.strip())
+    except ValidationError:
+        # 200, e não 422: o HTMX não troca o conteúdo quando a resposta é um erro.
+        return _render_chaves(
+            request,
+            automation,
+            api_keys,
+            erro="O nome da chave precisa ter de 3 a 100 caracteres.",
+        )
+    _, chave_crua = api_keys.create(automation_id, dados.name)
+    return _render_chaves(request, automation, api_keys, nova_chave=chave_crua)
+
+
+@router.post(
+    "/painel/automacoes/{automation_id}/chaves/{api_key_id}/revogar",
+    response_class=HTMLResponse,
+)
+def chave_revogar(
+    request: Request,
+    automation_id: int,
+    api_key_id: int,
+    usuario: UsuarioLogadoDep,
+    automations: AutomationServiceDep,
+    api_keys: ApiKeyServiceDep,
+) -> Response:
+    if usuario is None:
+        return _sessao_expirada_htmx()
+    automation = automations.get(automation_id)
+    api_keys.revoke(api_key_id)
+    return _render_chaves(request, automation, api_keys)

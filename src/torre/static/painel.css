@@ -19,6 +19,18 @@ body {
   color: var(--texto);
 }
 
+a { color: var(--destaque); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+code {
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 13px;
+  background: var(--fundo);
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  padding: 2px 6px;
+}
+
 .topo {
   display: flex;
   align-items: center;
@@ -77,7 +89,16 @@ button:hover { opacity: 0.9; }
   padding: 6px 12px;
 }
 
-/* --- Login --- */
+.botao-perigo {
+  background: transparent;
+  border: 1px solid rgba(239, 68, 68, 0.6);
+  color: #fca5a5;
+  padding: 6px 12px;
+}
+
+.botao-perigo:hover { background: rgba(239, 68, 68, 0.12); opacity: 1; }
+
+/* --- Login e formulários --- */
 
 .caixa-login { max-width: 380px; margin: 48px auto; }
 
@@ -102,6 +123,10 @@ input {
 
 input:focus { outline: 2px solid var(--destaque); border-color: transparent; }
 
+.form-linha { display: flex; gap: 8px; margin: 0 0 16px; }
+
+.form-linha input { flex: 1; }
+
 .mensagem-erro {
   background: rgba(239, 68, 68, 0.12);
   border: 1px solid var(--erro);
@@ -111,6 +136,8 @@ input:focus { outline: 2px solid var(--destaque); border-color: transparent; }
   margin: 0 0 16px;
   font-size: 14px;
 }
+
+.ajuda { font-size: 13px; color: var(--texto-suave); margin: 0 0 16px; }
 
 /* --- Painel --- */
 
@@ -149,6 +176,12 @@ input:focus { outline: 2px solid var(--destaque); border-color: transparent; }
 
 .tabela tr:last-child td { border-bottom: none; }
 
+.tabela .acoes { text-align: right; }
+
+.link-tabela { color: var(--texto); }
+
+.link-tabela:hover { color: var(--destaque); }
+
 .selo {
   display: inline-block;
   padding: 2px 10px;
@@ -180,3 +213,46 @@ input:focus { outline: 2px solid var(--destaque); border-color: transparent; }
 .ponto.ok { background: var(--ok); }
 .ponto.alerta { background: var(--alerta); }
 .ponto.erro { background: var(--erro); }
+
+/* --- Página da automação --- */
+
+.voltar { display: inline-block; font-size: 14px; margin-bottom: 16px; }
+
+.cabecalho-pagina {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.cabecalho-pagina h1 { margin: 0; }
+
+.detalhes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px;
+  margin: 0;
+}
+
+.detalhes dt { font-size: 13px; color: var(--texto-suave); margin-bottom: 4px; }
+
+.detalhes dd { margin: 0; font-size: 15px; }
+
+.descricao { color: var(--texto-suave); margin: 16px 0 0; font-size: 14px; }
+
+.chave-nova {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.5);
+  border-radius: 8px;
+  padding: 14px;
+  margin-bottom: 16px;
+}
+
+.chave-nova .ajuda { margin: 0; }
+
+.chave-linha { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+.chave-linha code { font-size: 14px; word-break: break-all; }

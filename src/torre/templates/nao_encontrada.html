@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block titulo %}Não encontrada · Torre de Controle{% endblock %}
+
+{% block conteudo %}
+<a href="/painel" class="voltar">← Visão geral</a>
+<section class="cartao">
+  <h1>Automação não encontrada</h1>
+  <p class="vazio">Não existe automação com o id {{ automation_id }}.</p>
+</section>
+{% endblock %}

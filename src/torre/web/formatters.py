@@ -1,7 +1,8 @@
 from datetime import datetime
 
+from torre.models import Run
 from torre.schemas import RunStatus
-from torre.services.dashboard import LOCAL_TZ, Health
+from torre.services.dashboard import LOCAL_TZ, Health, duration_seconds
 
 # (classe CSS, rótulo em português). As cores são semânticas: verde, âmbar e vermelho.
 HEALTH_BADGES: dict[str, tuple[str, str]] = {
@@ -31,6 +32,11 @@ def format_duration(seconds: float | None) -> str:
         return f"{minutes} min {secs:02d} s"
     hours, minutes = divmod(minutes, 60)
     return f"{hours} h {minutes:02d} min"
+
+
+def format_run_duration(run: Run) -> str:
+    """Duração de uma execução, já formatada. Em andamento → '—'."""
+    return format_duration(duration_seconds(run))
 
 
 def format_percent(value: float | None) -> str:

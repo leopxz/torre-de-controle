@@ -45,7 +45,11 @@
             {% set classe, rotulo = item.health | selo_saude %}
             <tr>
               <td><span class="selo {{ classe }}">{{ rotulo }}</span></td>
-              <td>{{ item.automation.name }}</td>
+              <td>
+                <a class="link-tabela" href="/painel/automacoes/{{ item.automation.id }}">
+                  {{ item.automation.name }}
+                </a>
+              </td>
               <td>{{ item.automation.platform }}</td>
               <td>{{ item.last_run.started_at | hora_local if item.last_run else "—" }}</td>
               <td>a cada {{ item.automation.heartbeat_interval_min }} min</td>
@@ -78,7 +82,11 @@
             {% set classe, rotulo = item.run.status | selo_execucao %}
             <tr>
               <td><span class="selo {{ classe }}">{{ rotulo }}</span></td>
-              <td>{{ item.automation_name }}</td>
+              <td>
+                <a class="link-tabela" href="/painel/automacoes/{{ item.run.automation_id }}">
+                  {{ item.automation_name }}
+                </a>
+              </td>
               <td>{{ item.run.started_at | hora_local }}</td>
               <td>{{ item.duration_seconds | duracao }}</td>
               <td class="texto-erro" title="{{ item.run.error_message or '' }}">

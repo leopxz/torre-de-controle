@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+
+{% block titulo %}{{ automation.name }} · Torre de Controle{% endblock %}
+
+{% block conteudo %}
+<a href="/painel" class="voltar">← Visão geral</a>
+
+{% set classe, rotulo = saude | selo_saude %}
+<div class="cabecalho-pagina">
+  <h1>{{ automation.name }}</h1>
+  <span class="selo {{ classe }}">{{ rotulo }}</span>
+</div>
+
+<section class="cartao">
+  <dl class="detalhes">
+    <div>
+      <dt>Plataforma</dt>
+      <dd>{{ automation.platform }}</dd>
+    </div>
+    <div>
+      <dt>Intervalo esperado</dt>
+      <dd>a cada {{ automation.heartbeat_interval_min }} min</dd>
+    </div>
+    <div>
+      <dt>Situação</dt>
+      <dd>{{ "Ativa" if automation.active else "Inativa" }}</dd>
+    </div>
+    <div>
+      <dt>Cadastrada em</dt>
+      <dd>{{ automation.created_at | hora_local("%d/%m/%Y") }}</dd>
+    </div>
+  </dl>
+  {% if automation.description %}
+    <p class="descricao">{{ automation.description }}</p>
+  {% endif %}
+</section>
+
+{% include "partials/_chaves.html" %}
+
+<section class="cartao">
+  <h2>Últimas execuções</h2>
+  {% if execucoes %}
+    <div class="tabela-rolagem">
+      <table class="tabela">
+        <thead>
+          <tr>
+            <th>Status</th>
+            <th>Início</th>
+            <th>Duração</th>
+            <th>Erro</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for run in execucoes %}
+            {% set classe_run, rotulo_run = run.status | selo_execucao %}
+            <tr>
+              <td><span class="selo {{ classe_run }}">{{ rotulo_run }}</span></td>
+              <td>{{ run.started_at | hora_local }}</td>
+              <td>{{ run | duracao_execucao }}</td>
+              <td class="texto-erro" title="{{ run.error_message or '' }}">
+                {{ run.error_message | truncate(80) if run.error_message else "" }}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="vazio">Esta automação ainda não registrou execuções.</p>
+  {% endif %}
+</section>
+{% endblock %}
