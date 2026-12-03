@@ -10,6 +10,14 @@
 <body>
   <header class="topo">
     <span class="marca">Torre de Controle</span>
+    {% if usuario %}
+      <div class="sessao">
+        <span>{{ usuario.full_name }}</span>
+        <form method="post" action="/logout">
+          <button type="submit" class="botao-secundario">Sair</button>
+        </form>
+      </div>
+    {% endif %}
   </header>
   <main class="conteudo">
     {% block conteudo %}{% endblock %}

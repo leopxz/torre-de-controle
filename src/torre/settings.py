@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     jwt_secret_key: str = Field(min_length=32)
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
+    # Em produção (com HTTPS), deve ser True: o cookie só viaja por conexão segura.
+    cookie_secure: bool = False
 
 
 @lru_cache

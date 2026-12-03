@@ -20,11 +20,24 @@ body {
 }
 
 .topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   padding: 16px 32px;
   border-bottom: 1px solid var(--borda);
 }
 
 .marca { font-weight: 600; font-size: 18px; }
+
+.sessao {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--texto-suave);
+  font-size: 14px;
+}
+
+.sessao form { margin: 0; }
 
 .conteudo { max-width: 1100px; margin: 0 auto; padding: 32px; }
 
@@ -56,6 +69,46 @@ button {
 }
 
 button:hover { opacity: 0.9; }
+
+.botao-secundario {
+  background: transparent;
+  border: 1px solid var(--borda);
+  color: var(--texto);
+  padding: 6px 12px;
+}
+
+.caixa-login { max-width: 380px; margin: 48px auto; }
+
+.caixa-login form { display: flex; flex-direction: column; gap: 16px; }
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--texto-suave);
+}
+
+input {
+  background: var(--fundo);
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  padding: 10px 12px;
+  color: var(--texto);
+  font-size: 15px;
+}
+
+input:focus { outline: 2px solid var(--destaque); border-color: transparent; }
+
+.mensagem-erro {
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid var(--erro);
+  color: #fca5a5;
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin: 0 0 16px;
+  font-size: 14px;
+}
 
 .ponto {
   display: inline-block;
