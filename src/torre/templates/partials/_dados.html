@@ -1,0 +1,108 @@
+<p class="atualizado">
+  <span class="ponto ok"></span>
+  Atualizado às {{ visao.generated_at | hora_local("%H:%M:%S") }} · atualiza sozinho a cada 10 s
+</p>
+
+<section class="kpis">
+  <div class="cartao kpi">
+    <span class="kpi-rotulo">Execuções hoje</span>
+    <strong class="kpi-valor">{{ visao.kpis.runs_today }}</strong>
+  </div>
+  <div class="cartao kpi">
+    <span class="kpi-rotulo">Taxa de sucesso</span>
+    <strong class="kpi-valor">{{ visao.kpis.success_rate | porcentagem }}</strong>
+  </div>
+  <div class="cartao kpi">
+    <span class="kpi-rotulo">Horas economizadas hoje</span>
+    <strong class="kpi-valor">{{ visao.kpis.hours_saved_today | horas }}</strong>
+    <span class="kpi-rotulo">{{ visao.kpis.hours_saved_30d | horas }} nos últimos 30 dias</span>
+  </div>
+  <div class="cartao kpi">
+    <span class="kpi-rotulo">Duração média</span>
+    <strong class="kpi-valor">{{ visao.kpis.avg_duration_seconds | duracao }}</strong>
+  </div>
+  <div class="cartao kpi {% if visao.kpis.failures_today %}kpi-erro{% endif %}">
+    <span class="kpi-rotulo">Falhas hoje</span>
+    <strong class="kpi-valor">{{ visao.kpis.failures_today }}</strong>
+  </div>
+  <div class="cartao kpi">
+    <span class="kpi-rotulo">Automações ativas</span>
+    <strong class="kpi-valor">{{ visao.kpis.active_automations }}</strong>
+  </div>
+</section>
+
+<section class="cartao">
+  <h2>Automações</h2>
+  {% if visao.automations %}
+    <div class="tabela-rolagem">
+      <table class="tabela">
+        <thead>
+          <tr>
+            <th>Saúde</th>
+            <th>Nome</th>
+            <th>Plataforma</th>
+            <th>Última execução</th>
+            <th>Intervalo esperado</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in visao.automations %}
+            {% set classe, rotulo = item.health | selo_saude %}
+            <tr>
+              <td><span class="selo {{ classe }}">{{ rotulo }}</span></td>
+              <td>
+                <a class="link-tabela" href="/painel/automacoes/{{ item.automation.id }}">
+                  {{ item.automation.name }}
+                </a>
+              </td>
+              <td>{{ item.automation.platform }}</td>
+              <td>{{ item.last_run.started_at | hora_local if item.last_run else "—" }}</td>
+              <td>a cada {{ item.automation.heartbeat_interval_min }} min</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="vazio">Nenhuma automação cadastrada ainda.</p>
+  {% endif %}
+</section>
+
+<section class="cartao">
+  <h2>Execuções recentes</h2>
+  {% if visao.recent_runs %}
+    <div class="tabela-rolagem">
+      <table class="tabela">
+        <thead>
+          <tr>
+            <th>Status</th>
+            <th>Automação</th>
+            <th>Início</th>
+            <th>Duração</th>
+            <th>Erro</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in visao.recent_runs %}
+            {% set classe, rotulo = item.run.status | selo_execucao %}
+            <tr>
+              <td><span class="selo {{ classe }}">{{ rotulo }}</span></td>
+              <td>
+                <a class="link-tabela" href="/painel/automacoes/{{ item.run.automation_id }}">
+                  {{ item.automation_name }}
+                </a>
+              </td>
+              <td>{{ item.run.started_at | hora_local }}</td>
+              <td>{{ item.duration_seconds | duracao }}</td>
+              <td class="texto-erro" title="{{ item.run.error_message or '' }}">
+                {{ item.run.error_message | truncate(60) if item.run.error_message else "" }}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="vazio">Nenhuma execução registrada ainda.</p>
+  {% endif %}
+</section>

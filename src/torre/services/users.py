@@ -2,7 +2,7 @@ from torre.exceptions import InvalidCredentialsError, UserEmailConflictError
 from torre.models import User
 from torre.repositories.users import UserRepository
 from torre.schemas import UserCreate
-from torre.security import DUMMY_HASH, hash_password, verify_password
+from torre.security import DUMMY_HASH, decode_access_token, hash_password, verify_password
 
 
 class UserService:
@@ -29,4 +29,14 @@ class UserService:
             raise InvalidCredentialsError()
         if not user.is_active or not verify_password(password, user.password_hash):
             raise InvalidCredentialsError()
+        return user
+
+    def get_by_access_token(self, token: str) -> User | None:
+        """Devolve o usuário dono do token, se o token for válido e o usuário estiver ativo."""
+        subject = decode_access_token(token)
+        if subject is None or not subject.isdigit():
+            return None
+        user = self._repository.get(int(subject))
+        if user is None or not user.is_active:
+            return None
         return user

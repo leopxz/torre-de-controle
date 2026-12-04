@@ -18,6 +18,8 @@ class AutomationRepository(Protocol):
 
     def list_all(self) -> Sequence[Automation]: ...
 
+    def save(self, automation: Automation) -> Automation: ...
+
     def delete(self, automation: Automation) -> None: ...
 
 
@@ -42,6 +44,12 @@ class SqlAlchemyAutomationRepository:
 
     def list_all(self) -> Sequence[Automation]:
         return self._session.scalars(select(Automation).order_by(Automation.id)).all()
+
+    def save(self, automation: Automation) -> Automation:
+        """Grava as alterações de uma automação que já existe."""
+        self._session.commit()
+        self._session.refresh(automation)
+        return automation
 
     def delete(self, automation: Automation) -> None:
         self._session.delete(automation)

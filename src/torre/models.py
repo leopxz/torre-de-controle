@@ -16,6 +16,9 @@ class Automation(Base):
     description: Mapped[str | None] = mapped_column(String(500))
     platform: Mapped[str] = mapped_column(String(30))
     heartbeat_interval_min: Mapped[int]
+    # Minutos de trabalho manual que cada execução com sucesso poupa (uma estimativa).
+    # server_default: as linhas que já existem recebem 0 quando a coluna é criada.
+    minutes_saved_per_run: Mapped[int] = mapped_column(default=0, server_default="0")
     active: Mapped[bool] = mapped_column(default=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

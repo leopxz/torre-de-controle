@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}Torre de Controle{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='painel.css') }}">
+  <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+</head>
+<body>
+  <header class="topo">
+    <span class="marca">Torre de Controle</span>
+    {% if usuario %}
+      <div class="sessao">
+        <span>{{ usuario.full_name }}</span>
+        <form method="post" action="/logout">
+          <button type="submit" class="botao-secundario">Sair</button>
+        </form>
+      </div>
+    {% endif %}
+  </header>
+  <main class="conteudo">
+    {% block conteudo %}{% endblock %}
+  </main>
+</body>
+</html>

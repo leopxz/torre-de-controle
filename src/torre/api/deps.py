@@ -11,7 +11,6 @@ from torre.repositories.api_keys import SqlAlchemyApiKeyRepository
 from torre.repositories.automations import SqlAlchemyAutomationRepository
 from torre.repositories.runs import SqlAlchemyRunRepository
 from torre.repositories.users import SqlAlchemyUserRepository
-from torre.security import decode_access_token
 from torre.services.api_keys import ApiKeyService
 from torre.services.automations import AutomationService
 from torre.services.runs import RunService
@@ -52,27 +51,24 @@ def get_api_key_service(session: SessionDep) -> ApiKeyService:
     )
 
 
-def get_current_user(token: Annotated[str, Depends(oauth2_scheme)], session: SessionDep) -> User:
-    """Descobre qual pessoa está fazendo a requisição, a partir do token."""
-    unauthorized = HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Could not validate credentials",
-        headers={"WWW-Authenticate": "Bearer"},
-    )
-    subject = decode_access_token(token)
-    if subject is None or not subject.isdigit():
-        raise unauthorized
-    user = SqlAlchemyUserRepository(session).get(int(subject))
-    if user is None or not user.is_active:
-        raise unauthorized
-    return user
-
-
 AutomationServiceDep = Annotated[AutomationService, Depends(get_automation_service)]
 RunServiceDep = Annotated[RunService, Depends(get_run_service)]
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
 ApiKeyServiceDep = Annotated[ApiKeyService, Depends(get_api_key_service)]
-CurrentUserDep = Annotated[User, Depends(get_current_user)]
+
+
+def get_current_user(
+    token: Annotated[str, Depends(oauth2_scheme)], service: UserServiceDep
+) -> User:
+    """Descobre qual pessoa está fazendo a requisição, a partir do token."""
+    user = service.get_by_access_token(token)
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Could not validate credentials",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return user
 
 
 def get_current_api_key(
@@ -85,4 +81,5 @@ def get_current_api_key(
     return service.authenticate(raw_key)
 
 
+CurrentUserDep = Annotated[User, Depends(get_current_user)]
 CurrentApiKeyDep = Annotated[ApiKey, Depends(get_current_api_key)]

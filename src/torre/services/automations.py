@@ -3,7 +3,7 @@ from collections.abc import Sequence
 from torre.exceptions import AutomationNameConflictError, AutomationNotFoundError
 from torre.models import Automation
 from torre.repositories.automations import AutomationRepository
-from torre.schemas import AutomationCreate
+from torre.schemas import AutomationCreate, AutomationUpdate
 
 
 class AutomationService:
@@ -26,6 +26,13 @@ class AutomationService:
 
     def list_all(self) -> Sequence[Automation]:
         return self._repository.list_all()
+
+    def update(self, automation_id: int, data: AutomationUpdate) -> Automation:
+        """Altera só os campos que vieram na requisição."""
+        automation = self.get(automation_id)
+        for field, value in data.model_dump(exclude_unset=True).items():
+            setattr(automation, field, value)
+        return self._repository.save(automation)
 
     def delete(self, automation_id: int) -> None:
         automation = self.get(automation_id)

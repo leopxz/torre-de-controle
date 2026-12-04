@@ -30,6 +30,10 @@ class FakeAutomationRepository:
     def list_all(self) -> Sequence[Automation]:
         return list(self.items.values())
 
+    def save(self, automation: Automation) -> Automation:
+        # Em memória, o objeto já foi alterado: não há nada a gravar.
+        return automation
+
     def delete(self, automation: Automation) -> None:
         del self.items[automation.id]
 

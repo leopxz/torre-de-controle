@@ -46,6 +46,8 @@ def test_create_automation_returns_201(client: TestClient) -> None:
         ("platform", "excel"),
         ("heartbeat_interval_min", 0),
         ("heartbeat_interval_min", 1441),
+        ("minutes_saved_per_run", -1),
+        ("minutes_saved_per_run", 1441),
     ],
 )
 def test_create_automation_rejects_invalid_data(
@@ -73,6 +75,19 @@ def test_create_automation_ignores_client_id(client: TestClient) -> None:
 
     assert response.status_code == 201
     assert response.json()["id"] != 999
+
+
+def test_minutes_saved_defaults_to_zero(client: TestClient) -> None:
+    """Compatibilidade: quem não manda o campo continua funcionando."""
+    body = _create(client)
+
+    assert body["minutes_saved_per_run"] == 0
+
+
+def test_create_automation_accepts_minutes_saved(client: TestClient) -> None:
+    body = _create(client, minutes_saved_per_run=15)
+
+    assert body["minutes_saved_per_run"] == 15
 
 
 # --- Listar e consultar ---
@@ -108,6 +123,56 @@ def test_get_automation_with_invalid_id_returns_422(client: TestClient) -> None:
     response = client.get("/automations/abc")
 
     assert response.status_code == 422
+
+
+# --- Alterar (PATCH) ---
+
+
+def test_patch_changes_only_sent_fields(client: TestClient) -> None:
+    created = _create(client)
+
+    response = client.patch(
+        f"/automations/{created['id']}", json={"minutes_saved_per_run": 20, "active": False}
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["minutes_saved_per_run"] == 20
+    assert body["active"] is False
+    assert body["heartbeat_interval_min"] == 10  # não foi enviado: continua igual
+    assert body["name"] == created["name"]
+
+
+def test_patch_can_clear_description(client: TestClient) -> None:
+    created = _create(client, description="Descrição fictícia")
+
+    response = client.patch(f"/automations/{created['id']}", json={"description": None})
+
+    assert response.status_code == 200
+    assert response.json()["description"] is None
+
+
+@pytest.mark.parametrize("field", ["heartbeat_interval_min", "minutes_saved_per_run", "active"])
+def test_patch_rejects_null_for_required_fields(client: TestClient, field: str) -> None:
+    created = _create(client)
+
+    response = client.patch(f"/automations/{created['id']}", json={field: None})
+
+    assert response.status_code == 422
+
+
+def test_patch_rejects_out_of_range_values(client: TestClient) -> None:
+    created = _create(client)
+
+    response = client.patch(f"/automations/{created['id']}", json={"heartbeat_interval_min": 0})
+
+    assert response.status_code == 422
+
+
+def test_patch_unknown_automation_returns_404(client: TestClient) -> None:
+    response = client.patch("/automations/99999", json={"active": False})
+
+    assert response.status_code == 404
 
 
 # --- Excluir ---
