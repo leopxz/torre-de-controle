@@ -13,23 +13,25 @@ import sys
 import time
 
 from torre.db import SessionLocal
+from torre.notifiers import build_notifier
 from torre.repositories.dashboard import SqlAlchemyDashboardRepository
 from torre.repositories.incidents import SqlAlchemyIncidentRepository
-from torre.services.watcher import WatcherService, WatchResult
+from torre.services.alerts import AlertService, Notifier
+from torre.services.watcher import WatcherService
+from torre.settings import get_settings
 
 INTERVALO_SEGUNDOS = 60
 
 logger = logging.getLogger("torre.vigia")
 
 
-def rodada() -> WatchResult:
-    """Uma conferência completa: abre e encerra incidentes."""
+def rodada(notifier: Notifier) -> None:
+    """Uma conferência completa: abre e encerra incidentes, depois avisa o que mudou."""
     with SessionLocal() as session:
-        service = WatcherService(
-            monitoring=SqlAlchemyDashboardRepository(session),
-            incidents=SqlAlchemyIncidentRepository(session),
-        )
-        resultado = service.check()
+        monitoring = SqlAlchemyDashboardRepository(session)
+        incidents = SqlAlchemyIncidentRepository(session)
+
+        resultado = WatcherService(monitoring=monitoring, incidents=incidents).check()
         for incidente in resultado.opened:
             logger.warning(
                 "Incidente aberto: automação %s (%s)", incidente.automation_id, incidente.kind
@@ -38,22 +40,43 @@ def rodada() -> WatchResult:
             logger.info(
                 "Incidente encerrado: automação %s (%s)", incidente.automation_id, incidente.kind
             )
-    return resultado
+
+        alertas = AlertService(
+            store=incidents,
+            directory=monitoring,
+            notifier=notifier,
+            panel_url=get_settings().panel_url,
+        )
+        try:
+            resumo = alertas.notify_pending()
+        except Exception:
+            # Nada foi marcado como avisado: tudo volta na próxima rodada.
+            logger.exception("Falha ao enviar o alerta. Nova tentativa na próxima rodada.")
+            return
+        if resumo.sent:
+            logger.info(
+                "Alerta enviado: %s problema(s) novo(s), %s resolvido(s).",
+                len(resumo.opened),
+                len(resumo.closed),
+            )
 
 
 def main() -> None:
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )
+    notifier = build_notifier(get_settings())
+    logger.info("Canal de alerta: %s", get_settings().alert_channel)
+
     if "--uma-vez" in sys.argv[1:]:
-        rodada()
+        rodada(notifier)
         return
 
     logger.info("Vigia iniciado: uma rodada a cada %s segundos.", INTERVALO_SEGUNDOS)
     try:
         while True:
             try:
-                rodada()
+                rodada(notifier)
             except Exception:
                 # Uma rodada com problema (o banco reiniciando, por exemplo) não pode matar o vigia.
                 logger.exception("Falha na rodada do vigia. Nova tentativa na próxima rodada.")
