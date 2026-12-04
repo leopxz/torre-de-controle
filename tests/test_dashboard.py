@@ -12,9 +12,16 @@ from torre.services.dashboard import DashboardService, Health, compute_health
 NOW = datetime(2026, 12, 3, 15, 0, tzinfo=UTC)
 
 
-def _automation(id: int, name: str, heartbeat: int = 60, active: bool = True) -> Automation:
+def _automation(
+    id: int, name: str, heartbeat: int = 60, active: bool = True, minutes: int = 0
+) -> Automation:
     return Automation(
-        id=id, name=name, platform="python", heartbeat_interval_min=heartbeat, active=active
+        id=id,
+        name=name,
+        platform="python",
+        heartbeat_interval_min=heartbeat,
+        active=active,
+        minutes_saved_per_run=minutes,
     )
 
 
@@ -115,6 +122,35 @@ def test_active_automations_counts_only_active() -> None:
     kpis = _service(automations, []).overview().kpis
 
     assert kpis.active_automations == 1
+
+
+# --- Horas economizadas ---
+
+
+def test_hours_saved_count_only_succeeded_runs() -> None:
+    runs = [
+        _run(1, 1, RunStatus.SUCCEEDED, 50, 10),
+        _run(2, 1, RunStatus.SUCCEEDED, 40, 10),
+        _run(3, 1, RunStatus.FAILED, 30, 10),
+        _run(4, 1, RunStatus.RUNNING, 10),
+    ]
+
+    kpis = _service([_automation(1, "robo", minutes=30)], runs).overview().kpis
+
+    assert kpis.hours_saved_today == 1.0  # 2 sucessos × 30 min; falha e em andamento não contam
+
+
+def test_hours_saved_last_30_days_include_previous_days() -> None:
+    runs = [
+        _run(1, 1, RunStatus.SUCCEEDED, minutes_ago=31 * 24 * 60, duration_s=10),  # fora da janela
+        _run(2, 1, RunStatus.SUCCEEDED, minutes_ago=13 * 60, duration_s=10),  # ontem
+        _run(3, 1, RunStatus.SUCCEEDED, minutes_ago=60, duration_s=10),  # hoje
+    ]
+
+    kpis = _service([_automation(1, "robo", minutes=60)], runs).overview().kpis
+
+    assert kpis.hours_saved_today == 1.0
+    assert kpis.hours_saved_30d == 2.0
 
 
 # --- Saúde ---

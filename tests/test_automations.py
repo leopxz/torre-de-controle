@@ -46,6 +46,8 @@ def test_create_automation_returns_201(client: TestClient) -> None:
         ("platform", "excel"),
         ("heartbeat_interval_min", 0),
         ("heartbeat_interval_min", 1441),
+        ("minutes_saved_per_run", -1),
+        ("minutes_saved_per_run", 1441),
     ],
 )
 def test_create_automation_rejects_invalid_data(
@@ -73,6 +75,19 @@ def test_create_automation_ignores_client_id(client: TestClient) -> None:
 
     assert response.status_code == 201
     assert response.json()["id"] != 999
+
+
+def test_minutes_saved_defaults_to_zero(client: TestClient) -> None:
+    """Compatibilidade: quem não manda o campo continua funcionando."""
+    body = _create(client)
+
+    assert body["minutes_saved_per_run"] == 0
+
+
+def test_create_automation_accepts_minutes_saved(client: TestClient) -> None:
+    body = _create(client, minutes_saved_per_run=15)
+
+    assert body["minutes_saved_per_run"] == 15
 
 
 # --- Listar e consultar ---

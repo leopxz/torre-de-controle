@@ -10,6 +10,9 @@ from torre.schemas import RunStatus
 
 LOCAL_TZ = ZoneInfo("America/Sao_Paulo")
 
+# Janela do indicador de horas economizadas "nos últimos 30 dias".
+SAVINGS_WINDOW = timedelta(days=30)
+
 
 class Health(StrEnum):
     """Saúde de uma automação, calculada a partir da última execução."""
@@ -28,6 +31,8 @@ class Kpis:
     success_rate: float | None  # None quando ainda não há execução finalizada hoje
     avg_duration_seconds: float | None
     active_automations: int
+    hours_saved_today: float
+    hours_saved_30d: float
 
 
 @dataclass(frozen=True)
@@ -65,6 +70,16 @@ def duration_seconds(run: Run) -> float | None:
     if run.finished_at is None:
         return None
     return (run.finished_at - run.started_at).total_seconds()
+
+
+def hours_saved(runs: list[Run], minutes_by_automation: dict[int, int]) -> float:
+    """Só as execuções com sucesso economizam trabalho manual."""
+    minutes = sum(
+        minutes_by_automation.get(run.automation_id, 0)
+        for run in runs
+        if run.status == RunStatus.SUCCEEDED
+    )
+    return minutes / 60
 
 
 def compute_health(automation: Automation, last_run: Run | None, now: datetime) -> Health:
@@ -118,15 +133,25 @@ class DashboardService:
         )
 
     def _kpis(self, now: datetime, automations: list[Automation]) -> Kpis:
-        runs = self._repository.list_runs_started_since(start_of_local_day(now))
+        # Uma consulta só, para os 30 dias. As de hoje são filtradas aqui, em memória.
+        runs_30d = self._repository.list_runs_started_since(now - SAVINGS_WINDOW)
+        today_start = start_of_local_day(now)
+        runs = [run for run in runs_30d if run.started_at >= today_start]
+
         succeeded = sum(1 for run in runs if run.status == RunStatus.SUCCEEDED)
         failed = sum(1 for run in runs if run.status == RunStatus.FAILED)
         finished = succeeded + failed
         durations = [d for run in runs if (d := duration_seconds(run)) is not None]
+        minutes_by_automation = {
+            automation.id: automation.minutes_saved_per_run for automation in automations
+        }
+
         return Kpis(
             runs_today=len(runs),
             failures_today=failed,
             success_rate=succeeded / finished if finished else None,
             avg_duration_seconds=sum(durations) / len(durations) if durations else None,
             active_automations=sum(1 for automation in automations if automation.active),
+            hours_saved_today=hours_saved(runs, minutes_by_automation),
+            hours_saved_30d=hours_saved(runs_30d, minutes_by_automation),
         )

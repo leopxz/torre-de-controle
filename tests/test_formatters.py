@@ -6,6 +6,7 @@ from torre.models import Run
 from torre.schemas import RunStatus
 from torre.web.formatters import (
     format_duration,
+    format_hours,
     format_local_time,
     format_percent,
     format_run_duration,
@@ -35,6 +36,20 @@ def test_format_run_duration() -> None:
 
     assert format_run_duration(finalizada) == "1 min 05 s"
     assert format_run_duration(rodando) == "—"
+
+
+@pytest.mark.parametrize(
+    ("hours", "expected"),
+    [
+        (0, "0 h"),
+        (0.75, "45 min"),
+        (1.0, "1 h"),
+        (1.5, "1,5 h"),
+        (112.4, "112 h"),
+    ],
+)
+def test_format_hours(hours: float, expected: str) -> None:
+    assert format_hours(hours) == expected
 
 
 @pytest.mark.parametrize(

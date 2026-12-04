@@ -22,6 +22,16 @@
       <dd>a cada {{ automation.heartbeat_interval_min }} min</dd>
     </div>
     <div>
+      <dt>Economia por execução</dt>
+      <dd>
+        {% if automation.minutes_saved_per_run %}
+          {{ automation.minutes_saved_per_run }} min
+        {% else %}
+          não informada
+        {% endif %}
+      </dd>
+    </div>
+    <div>
       <dt>Situação</dt>
       <dd>{{ "Ativa" if automation.active else "Inativa" }}</dd>
     </div>

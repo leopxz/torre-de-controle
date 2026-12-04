@@ -13,6 +13,11 @@
     <strong class="kpi-valor">{{ visao.kpis.success_rate | porcentagem }}</strong>
   </div>
   <div class="cartao kpi">
+    <span class="kpi-rotulo">Horas economizadas hoje</span>
+    <strong class="kpi-valor">{{ visao.kpis.hours_saved_today | horas }}</strong>
+    <span class="kpi-rotulo">{{ visao.kpis.hours_saved_30d | horas }} nos últimos 30 dias</span>
+  </div>
+  <div class="cartao kpi">
     <span class="kpi-rotulo">Duração média</span>
     <strong class="kpi-valor">{{ visao.kpis.avg_duration_seconds | duracao }}</strong>
   </div>

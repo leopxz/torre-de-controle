@@ -17,12 +17,12 @@ from torre.schemas import RunStatus
 
 PREFIX = "demo-"
 
-# (nome, plataforma, intervalo esperado em minutos)
+# (nome, plataforma, intervalo esperado em minutos, minutos economizados por execução)
 DEMO_AUTOMATIONS = [
-    ("demo-relatorio-diario", "python", 60),
-    ("demo-fluxo-aprovacao", "n8n", 30),
-    ("demo-captura-notas", "uipath", 120),
-    ("demo-sync-planilhas", "power_automate", 15),
+    ("demo-relatorio-diario", "python", 60, 20),
+    ("demo-fluxo-aprovacao", "n8n", 30, 10),
+    ("demo-captura-notas", "uipath", 120, 45),
+    ("demo-sync-planilhas", "power_automate", 15, 5),
 ]
 
 RUNS_PER_AUTOMATION = 8
@@ -82,12 +82,13 @@ def create() -> None:
             print("Os dados de demonstração já existem. Rode com --remover antes de criar de novo.")
             return
 
-        for name, platform, interval in DEMO_AUTOMATIONS:
+        for name, platform, interval, minutes_saved in DEMO_AUTOMATIONS:
             automation = Automation(
                 name=name,
                 description="Automação fictícia, criada só para demonstrar o painel.",
                 platform=platform,
                 heartbeat_interval_min=interval,
+                minutes_saved_per_run=minutes_saved,
             )
             session.add(automation)
             session.flush()  # gera o id da automação sem encerrar a transação

@@ -23,6 +23,12 @@ class AutomationCreate(BaseModel):
         le=1440,
         description="De quantos em quantos minutos a automação deve dar sinal de vida",
     )
+    minutes_saved_per_run: int = Field(
+        default=0,
+        ge=0,
+        le=1440,
+        description="Minutos de trabalho manual que cada execução com sucesso poupa",
+    )
 
 
 class AutomationRead(AutomationCreate):

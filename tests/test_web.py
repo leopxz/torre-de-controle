@@ -18,8 +18,15 @@ def _login(client: TestClient, user: User, password: str) -> None:
     assert response.status_code == 303
 
 
-def _create_automation(session: Session, name: str = "robo-painel-teste") -> Automation:
-    automation = Automation(name=name, platform="python", heartbeat_interval_min=60)
+def _create_automation(
+    session: Session, name: str = "robo-painel-teste", minutes_saved: int = 0
+) -> Automation:
+    automation = Automation(
+        name=name,
+        platform="python",
+        heartbeat_interval_min=60,
+        minutes_saved_per_run=minutes_saved,
+    )
     session.add(automation)
     session.commit()
     return automation
@@ -121,6 +128,31 @@ def test_painel_shows_automations_and_recent_runs(
     assert f"/painel/automacoes/{automation.id}" in response.text
 
 
+def test_painel_shows_hours_saved(
+    client: TestClient, session: Session, user: User, user_password: str
+) -> None:
+    automation = _create_automation(session, name="robo-economia", minutes_saved=45)
+    agora = datetime.now(UTC)
+    for minutos_atras in (10, 5):
+        session.add(
+            Run(
+                automation_id=automation.id,
+                status=RunStatus.SUCCEEDED,
+                started_at=agora - timedelta(minutes=minutos_atras),
+                finished_at=agora - timedelta(minutes=minutos_atras - 1),
+            )
+        )
+    session.commit()
+    _login(client, user, user_password)
+
+    response = client.get("/painel")
+
+    assert "Horas economizadas" in response.text
+    # 2 execuções × 45 min = 1,5 h.
+    # Conferido na janela de 30 dias, que não depende da hora em que o teste roda.
+    assert "1,5 h nos últimos 30 dias" in response.text
+
+
 def test_dados_partial_returns_only_the_fragment(
     client: TestClient, user: User, user_password: str
 ) -> None:
@@ -152,7 +184,7 @@ def test_static_css_is_served(client: TestClient) -> None:
 def test_automation_page_shows_details_and_keys_section(
     client: TestClient, session: Session, user: User, user_password: str
 ) -> None:
-    automation = _create_automation(session)
+    automation = _create_automation(session, minutes_saved=15)
     _login(client, user, user_password)
 
     response = client.get(f"/painel/automacoes/{automation.id}")
@@ -161,6 +193,7 @@ def test_automation_page_shows_details_and_keys_section(
     assert "robo-painel-teste" in response.text
     assert "Chaves de API" in response.text
     assert "Sem execuções" in response.text
+    assert "15 min" in response.text
 
 
 def test_automation_page_not_found(client: TestClient, user: User, user_password: str) -> None:

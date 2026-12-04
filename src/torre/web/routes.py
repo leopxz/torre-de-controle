@@ -23,6 +23,7 @@ from torre.services.dashboard import DashboardService, compute_health, utc_now
 from torre.settings import get_settings
 from torre.web.formatters import (
     format_duration,
+    format_hours,
     format_local_time,
     format_percent,
     format_run_duration,
@@ -36,6 +37,7 @@ templates = Jinja2Templates(directory=BASE_DIR / "templates")
 # Filtros: funções Python usadas nos templates com "|", por exemplo {{ segundos | duracao }}.
 templates.env.filters["duracao"] = format_duration
 templates.env.filters["duracao_execucao"] = format_run_duration
+templates.env.filters["horas"] = format_hours
 templates.env.filters["porcentagem"] = format_percent
 templates.env.filters["hora_local"] = format_local_time
 templates.env.filters["selo_saude"] = health_badge

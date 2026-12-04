@@ -39,6 +39,20 @@ def format_run_duration(run: Run) -> str:
     return format_duration(duration_seconds(run))
 
 
+def format_hours(hours: float) -> str:
+    """0.75 → '45 min'; 1.0 → '1 h'; 1.5 → '1,5 h'; 112.4 → '112 h'."""
+    if hours <= 0:
+        return "0 h"
+    minutes = round(hours * 60)
+    if minutes < 60:
+        return f"{minutes} min"
+    if hours < 10:
+        # Uma casa decimal, com vírgula, e sem o ",0" no final.
+        texto = f"{hours:.1f}".rstrip("0").rstrip(".")
+        return f"{texto.replace('.', ',')} h"
+    return f"{hours:.0f} h"
+
+
 def format_percent(value: float | None) -> str:
     """0.75 → '75%'."""
     if value is None:
