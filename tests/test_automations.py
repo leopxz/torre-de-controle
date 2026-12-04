@@ -125,6 +125,56 @@ def test_get_automation_with_invalid_id_returns_422(client: TestClient) -> None:
     assert response.status_code == 422
 
 
+# --- Alterar (PATCH) ---
+
+
+def test_patch_changes_only_sent_fields(client: TestClient) -> None:
+    created = _create(client)
+
+    response = client.patch(
+        f"/automations/{created['id']}", json={"minutes_saved_per_run": 20, "active": False}
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["minutes_saved_per_run"] == 20
+    assert body["active"] is False
+    assert body["heartbeat_interval_min"] == 10  # não foi enviado: continua igual
+    assert body["name"] == created["name"]
+
+
+def test_patch_can_clear_description(client: TestClient) -> None:
+    created = _create(client, description="Descrição fictícia")
+
+    response = client.patch(f"/automations/{created['id']}", json={"description": None})
+
+    assert response.status_code == 200
+    assert response.json()["description"] is None
+
+
+@pytest.mark.parametrize("field", ["heartbeat_interval_min", "minutes_saved_per_run", "active"])
+def test_patch_rejects_null_for_required_fields(client: TestClient, field: str) -> None:
+    created = _create(client)
+
+    response = client.patch(f"/automations/{created['id']}", json={field: None})
+
+    assert response.status_code == 422
+
+
+def test_patch_rejects_out_of_range_values(client: TestClient) -> None:
+    created = _create(client)
+
+    response = client.patch(f"/automations/{created['id']}", json={"heartbeat_interval_min": 0})
+
+    assert response.status_code == 422
+
+
+def test_patch_unknown_automation_returns_404(client: TestClient) -> None:
+    response = client.patch("/automations/99999", json={"active": False})
+
+    assert response.status_code == 404
+
+
 # --- Excluir ---
 
 

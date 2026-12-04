@@ -11,6 +11,10 @@
   <span class="selo {{ classe }}">{{ rotulo }}</span>
 </div>
 
+{% if salvo %}
+  <p class="mensagem-ok">Alterações salvas.</p>
+{% endif %}
+
 <section class="cartao">
   <dl class="detalhes">
     <div>
@@ -44,6 +48,8 @@
     <p class="descricao">{{ automation.description }}</p>
   {% endif %}
 </section>
+
+{% include "partials/_edicao.html" %}
 
 {% include "partials/_chaves.html" %}
 

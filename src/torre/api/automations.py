@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, status
 
 from torre.api.deps import AutomationServiceDep, get_current_user
-from torre.schemas import AutomationCreate, AutomationRead
+from torre.schemas import AutomationCreate, AutomationRead, AutomationUpdate
 
 # Toda rota deste router exige login: a dependência roda antes de cada uma.
 router = APIRouter(
@@ -24,6 +24,13 @@ def list_automations(service: AutomationServiceDep) -> list[AutomationRead]:
 @router.get("/{automation_id}", summary="Consulta uma automação")
 def get_automation(automation_id: int, service: AutomationServiceDep) -> AutomationRead:
     return AutomationRead.model_validate(service.get(automation_id))
+
+
+@router.patch("/{automation_id}", summary="Altera uma automação (só os campos enviados)")
+def update_automation(
+    automation_id: int, payload: AutomationUpdate, service: AutomationServiceDep
+) -> AutomationRead:
+    return AutomationRead.model_validate(service.update(automation_id, payload))
 
 
 @router.delete(

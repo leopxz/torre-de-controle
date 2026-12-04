@@ -1,0 +1,32 @@
+<section class="cartao" id="edicao">
+  <h2>Configurações</h2>
+
+  {% if erro_edicao %}
+    <p class="mensagem-erro">{{ erro_edicao }}</p>
+  {% endif %}
+
+  <form
+    class="form-grade"
+    hx-post="/painel/automacoes/{{ automation.id }}/editar"
+    hx-target="#edicao"
+    hx-swap="outerHTML"
+  >
+    <label>
+      Intervalo esperado (min)
+      <input type="number" name="intervalo" min="1" max="1440" required value="{{ valores.intervalo }}">
+    </label>
+    <label>
+      Economia por execução (min)
+      <input type="number" name="minutos" min="0" max="1440" required value="{{ valores.minutos }}">
+    </label>
+    <label class="campo-largo">
+      Descrição
+      <input type="text" name="descricao" maxlength="500" value="{{ valores.descricao }}">
+    </label>
+    <label class="campo-checkbox campo-largo">
+      <input type="checkbox" name="ativa" value="sim" {% if valores.ativa %}checked{% endif %}>
+      Ativa (desmarque para pausar o monitoramento desta automação)
+    </label>
+    <button type="submit">Salvar alterações</button>
+  </form>
+</section>

@@ -16,7 +16,7 @@ from torre.api.deps import (
 from torre.exceptions import AutomationNotFoundError, InvalidCredentialsError
 from torre.models import Automation, User
 from torre.repositories.dashboard import SqlAlchemyDashboardRepository
-from torre.schemas import ApiKeyCreate
+from torre.schemas import ApiKeyCreate, AutomationUpdate
 from torre.security import create_access_token
 from torre.services.api_keys import ApiKeyService
 from torre.services.dashboard import DashboardService, compute_health, utc_now
@@ -48,6 +48,10 @@ router = APIRouter(include_in_schema=False)
 
 COOKIE_SESSAO = "torre_sessao"
 LIMITE_EXECUCOES_DETALHE = 20
+ERRO_EDICAO = (
+    "Confira os campos: o intervalo vai de 1 a 1440 min, a economia de 0 a 1440 min "
+    "e a descrição tem até 500 caracteres."
+)
 
 
 def usuario_logado(request: Request, service: UserServiceDep) -> User | None:
@@ -98,6 +102,30 @@ def _render_chaves(
     # A chave nova aparece uma única vez: o navegador não deve guardar esta resposta.
     resposta.headers["Cache-Control"] = "no-store"
     return resposta
+
+
+def _valores_da_automacao(automation: Automation) -> dict[str, object]:
+    """Os valores atuais, para preencher o formulário de configurações."""
+    return {
+        "intervalo": str(automation.heartbeat_interval_min),
+        "minutos": str(automation.minutes_saved_per_run),
+        "descricao": automation.description or "",
+        "ativa": automation.active,
+    }
+
+
+def _render_edicao(
+    request: Request,
+    automation: Automation,
+    valores: dict[str, object],
+    erro: str | None,
+) -> Response:
+    """Devolve só a seção de configurações (usado quando algum campo está errado)."""
+    return templates.TemplateResponse(
+        request,
+        "partials/_edicao.html",
+        {"automation": automation, "valores": valores, "erro_edicao": erro},
+    )
 
 
 # --- Login e logout ---
@@ -183,6 +211,7 @@ def automacao_detalhe(
     automations: AutomationServiceDep,
     runs: RunServiceDep,
     api_keys: ApiKeyServiceDep,
+    salvo: bool = False,
 ) -> Response:
     if usuario is None:
         return _ir_para_login()
@@ -209,8 +238,51 @@ def automacao_detalhe(
             "chaves": api_keys.list_for_automation(automation_id),
             "nova_chave": None,
             "erro": None,
+            "valores": _valores_da_automacao(automation),
+            "erro_edicao": None,
+            "salvo": salvo,
         },
     )
+
+
+@router.post("/painel/automacoes/{automation_id}/editar", response_class=HTMLResponse)
+def automacao_editar(
+    request: Request,
+    automation_id: int,
+    usuario: UsuarioLogadoDep,
+    automations: AutomationServiceDep,
+    intervalo: Annotated[str, Form()] = "",
+    minutos: Annotated[str, Form()] = "",
+    descricao: Annotated[str, Form()] = "",
+    ativa: Annotated[str | None, Form()] = None,
+) -> Response:
+    if usuario is None:
+        return _sessao_expirada_htmx()
+    automation = automations.get(automation_id)
+    # Checkbox desmarcado não é enviado pelo navegador: ausente = desmarcado.
+    valores: dict[str, object] = {
+        "intervalo": intervalo,
+        "minutos": minutos,
+        "descricao": descricao,
+        "ativa": ativa is not None,
+    }
+    try:
+        # O mesmo schema do PATCH da API valida os campos: a regra fica num lugar só.
+        dados = AutomationUpdate.model_validate(
+            {
+                "description": descricao.strip() or None,
+                "heartbeat_interval_min": intervalo,
+                "minutes_saved_per_run": minutos,
+                "active": ativa is not None,
+            }
+        )
+    except ValidationError:
+        # 200 com a mensagem: o HTMX não troca o conteúdo quando a resposta é um erro.
+        return _render_edicao(request, automation, valores, ERRO_EDICAO)
+
+    automations.update(automation_id, dados)
+    # Deu certo: recarrega a página inteira, porque o selo de saúde pode ter mudado.
+    return Response(headers={"HX-Redirect": f"/painel/automacoes/{automation_id}?salvo=1"})
 
 
 @router.post("/painel/automacoes/{automation_id}/chaves", response_class=HTMLResponse)

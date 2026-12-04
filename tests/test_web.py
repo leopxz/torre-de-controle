@@ -205,6 +205,89 @@ def test_automation_page_not_found(client: TestClient, user: User, user_password
     assert "Automação não encontrada" in response.text
 
 
+# --- Edição pela tela ---
+
+
+def test_edit_automation_saves_and_reloads_the_page(
+    client: TestClient, session: Session, user: User, user_password: str
+) -> None:
+    automation = _create_automation(session)
+    _login(client, user, user_password)
+
+    response = client.post(
+        f"/painel/automacoes/{automation.id}/editar",
+        data={
+            "intervalo": "30",
+            "minutos": "12",
+            "descricao": "Envia um e-mail fictício",
+            "ativa": "sim",
+        },
+    )
+
+    assert response.headers["HX-Redirect"] == f"/painel/automacoes/{automation.id}?salvo=1"
+    session.refresh(automation)
+    assert automation.heartbeat_interval_min == 30
+    assert automation.minutes_saved_per_run == 12
+    assert automation.description == "Envia um e-mail fictício"
+    assert automation.active is True
+
+
+def test_edit_with_invalid_values_shows_error_and_keeps_input(
+    client: TestClient, session: Session, user: User, user_password: str
+) -> None:
+    automation = _create_automation(session)
+    _login(client, user, user_password)
+
+    response = client.post(
+        f"/painel/automacoes/{automation.id}/editar",
+        data={"intervalo": "0", "minutos": "5", "ativa": "sim"},
+    )
+
+    assert response.status_code == 200  # 200 de propósito: o HTMX não troca respostas de erro
+    assert "Confira os campos" in response.text
+    assert 'value="0"' in response.text  # o que a pessoa digitou continua no campo
+    session.refresh(automation)
+    assert automation.heartbeat_interval_min == 60  # nada foi gravado
+
+
+def test_unchecking_active_pauses_the_automation(
+    client: TestClient, session: Session, user: User, user_password: str
+) -> None:
+    automation = _create_automation(session)
+    _login(client, user, user_password)
+
+    # Sem o campo "ativa": é o que o navegador envia com o checkbox desmarcado.
+    client.post(
+        f"/painel/automacoes/{automation.id}/editar", data={"intervalo": "60", "minutos": "0"}
+    )
+    page = client.get(f"/painel/automacoes/{automation.id}")
+
+    session.refresh(automation)
+    assert automation.active is False
+    assert "Inativa" in page.text
+
+
+def test_saved_message_appears_after_redirect(
+    client: TestClient, session: Session, user: User, user_password: str
+) -> None:
+    automation = _create_automation(session)
+    _login(client, user, user_password)
+
+    response = client.get(f"/painel/automacoes/{automation.id}?salvo=1")
+
+    assert "Alterações salvas." in response.text
+
+
+def test_edit_without_session_asks_htmx_to_redirect(client: TestClient, session: Session) -> None:
+    automation = _create_automation(session)
+
+    response = client.post(
+        f"/painel/automacoes/{automation.id}/editar", data={"intervalo": "30", "minutos": "0"}
+    )
+
+    assert response.headers["HX-Redirect"] == "/login"
+
+
 # --- Chaves pela tela ---
 
 

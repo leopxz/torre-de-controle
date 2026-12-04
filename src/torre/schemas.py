@@ -1,7 +1,7 @@
 from datetime import datetime
 from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
 class Platform(StrEnum):
@@ -39,6 +39,28 @@ class AutomationRead(AutomationCreate):
     id: int
     active: bool
     created_at: datetime
+
+
+class AutomationUpdate(BaseModel):
+    """Campos que podem mudar depois do cadastro. Só os campos enviados são alterados.
+
+    Nome e plataforma ficam de fora: renomear exigiria checar duplicidade,
+    e a plataforma quase nunca muda.
+    """
+
+    description: str | None = Field(default=None, max_length=500)
+    heartbeat_interval_min: int | None = Field(default=None, ge=1, le=1440)
+    minutes_saved_per_run: int | None = Field(default=None, ge=0, le=1440)
+    active: bool | None = None
+
+    @field_validator("heartbeat_interval_min", "minutes_saved_per_run", "active")
+    @classmethod
+    def _reject_null(cls, value: object) -> object:
+        # Não enviar o campo = "não mexa". Enviar null nestes campos não tem sentido:
+        # as colunas não aceitam nulo. Só a descrição pode ser apagada com null.
+        if value is None:
+            raise ValueError("this field cannot be null")
+        return value
 
 
 class RunStatus(StrEnum):

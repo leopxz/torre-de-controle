@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from tests.fakes import FakeAutomationRepository
 from torre.exceptions import (
     AutomationNameConflictError,
     AutomationNotFoundError,
@@ -10,37 +11,9 @@ from torre.exceptions import (
     RunNotFoundError,
 )
 from torre.models import Automation, Run
-from torre.schemas import AutomationCreate, Platform, RunStatus
+from torre.schemas import AutomationCreate, AutomationUpdate, Platform, RunStatus
 from torre.services.automations import AutomationService
 from torre.services.runs import RunService
-
-
-class FakeAutomationRepository:
-    """Repositório falso, em memória: cumpre o mesmo contrato, sem banco."""
-
-    def __init__(self) -> None:
-        self.items: dict[int, Automation] = {}
-        self._next_id = 1
-
-    def add(self, automation: Automation) -> Automation:
-        automation.id = self._next_id
-        automation.active = True
-        automation.created_at = datetime.now(UTC)
-        self.items[automation.id] = automation
-        self._next_id += 1
-        return automation
-
-    def get(self, automation_id: int) -> Automation | None:
-        return self.items.get(automation_id)
-
-    def get_by_name(self, name: str) -> Automation | None:
-        return next((a for a in self.items.values() if a.name == name), None)
-
-    def list_all(self) -> Sequence[Automation]:
-        return list(self.items.values())
-
-    def delete(self, automation: Automation) -> None:
-        del self.items[automation.id]
 
 
 class FakeRunRepository:
@@ -97,6 +70,20 @@ def test_create_rejects_duplicate_name(service: AutomationService) -> None:
 def test_get_unknown_raises_not_found(service: AutomationService) -> None:
     with pytest.raises(AutomationNotFoundError):
         service.get(99)
+
+
+def test_update_changes_only_sent_fields(service: AutomationService) -> None:
+    automation = service.create(_data())
+
+    updated = service.update(automation.id, AutomationUpdate(minutes_saved_per_run=15))
+
+    assert updated.minutes_saved_per_run == 15
+    assert updated.heartbeat_interval_min == 10  # não foi enviado: continua igual
+
+
+def test_update_unknown_raises_not_found(service: AutomationService) -> None:
+    with pytest.raises(AutomationNotFoundError):
+        service.update(99, AutomationUpdate(active=False))
 
 
 def test_delete_removes_automation(service: AutomationService) -> None:
