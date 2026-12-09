@@ -2,11 +2,11 @@ import json
 import logging
 
 import pytest
-from clients.torre_client import Sender, TorreClient, TorreRun
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from clients.torre_client import Sender, TorreClient, TorreRun
 from torre.models import Automation, Run
 from torre.repositories.api_keys import SqlAlchemyApiKeyRepository
 from torre.repositories.automations import SqlAlchemyAutomationRepository

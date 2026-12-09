@@ -16,9 +16,6 @@ dependencies = [
     "sqlalchemy>=2.1.9",
 ]
 
-[project.scripts]
-torre = "torre:main"
-
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
@@ -35,6 +32,10 @@ line-length = 100
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.isort]
+# Pacotes do próprio projeto: ficam no último bloco de imports, em qualquer máquina.
+known-first-party = ["torre", "clients"]
 
 [tool.mypy]
 strict = true
