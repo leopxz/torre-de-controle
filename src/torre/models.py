@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, String, Text, func
+from sqlalchemy import DateTime, ForeignKey, Index, String, Text, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from torre.db import Base
@@ -79,3 +79,30 @@ class ApiKey(Base):
         server_default=func.now(),
     )
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Incident(Base):
+    """Problemas detectados pelo vigia: no máximo um aberto por automação, com início e fim."""
+
+    __tablename__ = "incidents"
+    __table_args__ = (
+        # O banco garante a regra: só um incidente ABERTO (closed_at nulo) por automação.
+        Index(
+            "uq_incidents_one_open_per_automation",
+            "automation_id",
+            unique=True,
+            postgresql_where=text("closed_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    automation_id: Mapped[int] = mapped_column(
+        ForeignKey("automations.id", ondelete="CASCADE"),
+        index=True,
+    )
+    kind: Mapped[str] = mapped_column(String(20))  # "late" (atrasada) ou "failing" (falhando)
+    opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Preenchidos no Passo 3, quando os e-mails de abertura e de encerramento forem enviados.
+    notified_open_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    notified_close_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
