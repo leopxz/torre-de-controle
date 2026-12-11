@@ -1,6 +1,11 @@
 """Comandos de administração da Torre.
 
-Uso: uv run python -m torre.cli create-user
+Uso:
+    uv run python -m torre.cli create-user
+    uv run python -m torre.cli reset-password
+
+As senhas são digitadas às cegas (getpass): não aparecem na tela nem ficam no
+histórico do terminal.
 """
 
 import argparse
@@ -9,9 +14,9 @@ import getpass
 from pydantic import ValidationError
 
 from torre.db import SessionLocal
-from torre.exceptions import UserEmailConflictError
+from torre.exceptions import UserEmailConflictError, UserNotFoundError
 from torre.repositories.users import SqlAlchemyUserRepository
-from torre.schemas import UserCreate
+from torre.schemas import PasswordReset, UserCreate
 from torre.services.users import UserService
 
 
@@ -36,14 +41,42 @@ def create_user() -> None:
     print(f"Usuário criado: {user.email} (id {user.id})")
 
 
+def reset_password() -> None:
+    """Define uma senha nova para alguém que já existe (ex.: senha esquecida)."""
+    email = input("E-mail: ")
+    password = getpass.getpass("Nova senha (mínimo 8 caracteres): ")
+    confirmation = getpass.getpass("Repita a nova senha: ")
+    if password != confirmation:
+        print("As senhas não conferem. Nada foi alterado.")
+        raise SystemExit(1)
+    try:
+        data = PasswordReset(password=password)
+    except ValidationError as exc:
+        print("A senha precisa ter de 8 a 128 caracteres. Nada foi alterado.")
+        raise SystemExit(1) from exc
+
+    with SessionLocal() as session:
+        service = UserService(SqlAlchemyUserRepository(session))
+        try:
+            user = service.change_password(email, data.password)
+        except UserNotFoundError as exc:
+            print(f"{exc}. Nada foi alterado.")
+            raise SystemExit(1) from exc
+
+    print(f"Senha redefinida: {user.email} (id {user.id})")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="torre")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("create-user", help="Cria uma pessoa com acesso à Torre")
+    commands.add_parser("reset-password", help="Define uma senha nova para uma pessoa")
     args = parser.parse_args()
 
     if args.command == "create-user":
         create_user()
+    elif args.command == "reset-password":
+        reset_password()
 
 
 if __name__ == "__main__":

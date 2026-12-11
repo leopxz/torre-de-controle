@@ -45,7 +45,7 @@ def test_create_automation_returns_201(client: TestClient) -> None:
         ("name", "ab"),
         ("platform", "excel"),
         ("heartbeat_interval_min", 0),
-        ("heartbeat_interval_min", 10081),
+        ("heartbeat_interval_min", 11521),
         ("minutes_saved_per_run", -1),
         ("minutes_saved_per_run", 1441),
     ],

@@ -1,6 +1,6 @@
 import pytest
 
-from torre.exceptions import InvalidCredentialsError, UserEmailConflictError
+from torre.exceptions import InvalidCredentialsError, UserEmailConflictError, UserNotFoundError
 from torre.models import User
 from torre.schemas import UserCreate
 from torre.security import hash_password, verify_password
@@ -26,6 +26,10 @@ class FakeUserRepository:
 
     def get_by_email(self, email: str) -> User | None:
         return next((u for u in self.items.values() if u.email == email), None)
+
+    def save(self, user: User) -> User:
+        self.items[user.id] = user
+        return user
 
 
 def _data(email: str = "leo@torre.dev", password: str = "senha-forte-123") -> UserCreate:
@@ -105,3 +109,29 @@ def test_authenticate_inactive_user_raises(service: UserService) -> None:
 
     with pytest.raises(InvalidCredentialsError):
         service.authenticate("leo@torre.dev", "senha-forte-123")
+
+
+# --- Troca de senha (reset-password) ---
+
+
+def test_change_password_replaces_the_old_one(service: UserService) -> None:
+    service.register(_data(password="senha-antiga-123"))
+
+    service.change_password("leo@torre.dev", "senha-nova-456")
+
+    assert service.authenticate("leo@torre.dev", "senha-nova-456").email == "leo@torre.dev"
+    with pytest.raises(InvalidCredentialsError):
+        service.authenticate("leo@torre.dev", "senha-antiga-123")
+
+
+def test_change_password_normalizes_email(service: UserService) -> None:
+    service.register(_data())
+
+    user = service.change_password("  LEO@Torre.dev ", "senha-nova-456")
+
+    assert user.email == "leo@torre.dev"
+
+
+def test_change_password_of_unknown_email_fails(service: UserService) -> None:
+    with pytest.raises(UserNotFoundError):
+        service.change_password("ninguem@torre.dev", "senha-nova-456")

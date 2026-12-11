@@ -43,6 +43,14 @@ class UserEmailConflictError(TorreError):
         self.email = email
 
 
+class UserNotFoundError(TorreError):
+    """Não existe usuário com esse e-mail."""
+
+    def __init__(self, email: str) -> None:
+        super().__init__(f"User with email '{email}' not found")
+        self.email = email
+
+
 class InvalidCredentialsError(TorreError):
     """E-mail ou senha incorretos."""
 
