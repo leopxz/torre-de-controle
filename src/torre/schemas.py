@@ -12,8 +12,10 @@ class Platform(StrEnum):
     AUTOMATION_ANYWHERE = "automation_anywhere"
 
 
-# Maior intervalo esperado aceito: 7 dias, para os robôs semanais.
-MAX_HEARTBEAT_MIN = 10080
+# Maior intervalo esperado aceito: 8 dias. Um robô semanal roda a cada 7 dias
+# (10080 min), mas nunca no mesmo segundo: precisa de folga além disso.
+# Exemplo: semanal com 1 h de folga = 10080 + 60 = 10140.
+MAX_HEARTBEAT_MIN = 11520
 
 
 class AutomationCreate(BaseModel):
@@ -102,6 +104,12 @@ class UserCreate(BaseModel):
 
     email: EmailStr
     full_name: str = Field(min_length=3, max_length=100)
+    password: str = Field(min_length=8, max_length=128)
+
+
+class PasswordReset(BaseModel):
+    """Senha nova, com as mesmas regras do cadastro."""
+
     password: str = Field(min_length=8, max_length=128)
 
 

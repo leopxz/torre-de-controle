@@ -1,0 +1,26 @@
+<!--
+  Servico do Windows (WinSW v2) para a API e o painel da Torre.
+  Uso: copie o WinSW-x64.exe para a pasta de servicos com o nome torre-api.exe,
+  coloque este arquivo ao lado (torre-api.xml) e rode "torre-api.exe install".
+  Ajuste os caminhos para os da sua maquina. Sem acentos neste arquivo.
+  Passo a passo completo em docs/implantacao-windows.md.
+-->
+<service>
+  <id>torre-api</id>
+  <name>Torre de Controle - API</name>
+  <description>API e painel da Torre de Controle. Escuta apenas em 127.0.0.1:8765.</description>
+  <executable>C:\automacoes\dev\torre-de-controle\.venv\Scripts\python.exe</executable>
+  <arguments>-m uvicorn torre.main:app --host 127.0.0.1 --port 8765 --no-use-colors</arguments>
+  <workingdirectory>C:\automacoes\dev\torre-de-controle</workingdirectory>
+  <env name="PYTHONUNBUFFERED" value="1"/>
+  <env name="PYTHONDONTWRITEBYTECODE" value="1"/>
+  <startmode>Automatic</startmode>
+  <depend>postgresql-x64-17</depend>
+  <onfailure action="restart" delay="10 sec"/>
+  <onfailure action="restart" delay="30 sec"/>
+  <onfailure action="restart" delay="60 sec"/>
+  <resetfailure>1 hour</resetfailure>
+  <stoptimeout>15 sec</stoptimeout>
+  <logpath>C:\automacoes\torre-servicos\logs</logpath>
+  <log mode="roll-by-size"><sizeThreshold>10240</sizeThreshold><keepFiles>8</keepFiles></log>
+</service>

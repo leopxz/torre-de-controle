@@ -15,6 +15,8 @@ class UserRepository(Protocol):
 
     def get_by_email(self, email: str) -> User | None: ...
 
+    def save(self, user: User) -> User: ...
+
 
 class SqlAlchemyUserRepository:
     """Implementação com SQLAlchemy."""
@@ -33,3 +35,8 @@ class SqlAlchemyUserRepository:
 
     def get_by_email(self, email: str) -> User | None:
         return self._session.scalars(select(User).where(User.email == email)).first()
+
+    def save(self, user: User) -> User:
+        self._session.commit()
+        self._session.refresh(user)
+        return user

@@ -22,6 +22,15 @@ e as pessoas responsáveis passam a ter um único lugar para acompanhar tudo.
 - **Login de pessoas** com JWT e senhas guardadas em hash Argon2.
 - **API keys para robôs**, uma por automação, guardadas só como hash SHA-256.
 - **Autorização por escopo**: a chave de uma automação não consegue agir sobre outra (403).
+- **Painel web** (FastAPI + Jinja2 + HTMX): indicadores do dia, horas economizadas, saúde de
+  cada automação, execuções recentes, edição e gestão de chaves.
+- **Vigia de saúde**: a cada 60 s confere quem está **atrasado** (não deu sinal no intervalo
+  esperado) ou **falhando**, abre e encerra incidentes e manda **um e-mail-resumo por rodada**.
+- **Só dias úteis**: robôs de segunda a sexta não viram alarme falso no fim de semana.
+- **Cliente para os robôs** (`clients/torre_client.py`): só biblioteca padrão, nunca derruba o
+  robô e nunca envia dados de clientes, só o tipo do erro e o local.
+- **Em produção** numa máquina Windows, como serviços sempre ligados, com backup diário
+  ([como implantar](docs/implantacao-windows.md)).
 
 ## Arquitetura
 
@@ -51,43 +60,43 @@ O código é dividido em camadas, e cada uma só conhece a de baixo:
 | API | Python 3.14, FastAPI, Pydantic v2 |
 | Banco | PostgreSQL 17, SQLAlchemy 2.0, Alembic |
 | Segurança | JWT (PyJWT), Argon2 (pwdlib), API keys com SHA-256 |
-| Qualidade | pytest (77 testes), mypy (strict), ruff |
-| Infra | Docker Compose, GitHub Actions |
+| Painel | Jinja2, HTMX, CSS próprio |
+| Qualidade | pytest (200 testes), mypy (strict), ruff |
+| Infra | GitHub Actions; produção em Windows Server com WinSW |
 
 ## Como rodar
 
-Pré-requisitos: [uv](https://docs.astral.sh/uv/) e Docker.
+Pré-requisitos: [uv](https://docs.astral.sh/uv/) e um PostgreSQL 17 (instalado na máquina
+ou pelo Docker, com o `compose.yaml` do projeto).
 
 ```bash
-cp .env.example .env            # preencha o JWT_SECRET_KEY (instruções no arquivo)
-docker compose up -d            # sobe o PostgreSQL
+cp .env.example .env            # preencha o DATABASE_URL e o JWT_SECRET_KEY (instruções no arquivo)
+docker compose up -d            # opcional: sobe o PostgreSQL no Docker
 uv sync                         # instala as dependências
 uv run alembic upgrade head     # cria as tabelas
 uv run python -m torre.cli create-user
 uv run fastapi dev src/torre/main.py
 ```
 
-A documentação interativa fica em `http://127.0.0.1:8000/docs`.
+A documentação interativa fica em `http://127.0.0.1:8000/docs`, e o painel em
+`http://127.0.0.1:8000/painel`. O vigia roda à parte: `uv run python -m torre.vigia`.
 
 ## Como um robô usa a Torre
 
-Uma pessoa logada gera a chave da automação. O robô a usa em cada execução:
+Uma pessoa logada gera a chave da automação no painel. O robô copia o
+`clients/torre_client.py` para a pasta dele e envolve o trabalho:
 
 ```python
-import httpx
+from torre_client import TorreRun  # lê TORRE_API_KEY e TORRE_URL das variáveis de ambiente
 
-TORRE = "http://127.0.0.1:8000"
-HEADERS = {"X-API-Key": "torre_..."}  # em produção, lida de uma variável de ambiente
-AUTOMATION_ID = 1
-
-run = httpx.post(f"{TORRE}/automations/{AUTOMATION_ID}/runs", headers=HEADERS).json()
-try:
-    ...  # o trabalho de verdade da automação
-    httpx.post(f"{TORRE}/runs/{run['id']}/finish", headers=HEADERS)
-except Exception as erro:
-    httpx.post(f"{TORRE}/runs/{run['id']}/fail", headers=HEADERS, json={"error_message": str(erro)})
-    raise
+with TorreRun(automation_id=3) as execucao:
+    execucao.etapa = "consultando a fonte de dados"
+    fazer_o_trabalho()
 ```
+
+Se o bloco termina normalmente, a execução vira **sucesso**; se levanta uma exceção, vira
+**falha** com o tipo do erro, o arquivo, a linha e a etapa (sem a mensagem, que pode conter
+dados de clientes). Se a Torre estiver fora do ar, o robô segue trabalhando.
 
 ## Decisões de arquitetura
 
@@ -99,11 +108,16 @@ except Exception as erro:
 | SHA-256 para API keys, Argon2 para senhas | A chave tem 256 bits aleatórios e precisa ser buscada pelo hash; a senha é escolhida por pessoas e precisa de um hash lento |
 | Revogação de chave idempotente | Repetir a mesma ordem não dá erro e não altera a data original |
 | Testes num banco PostgreSQL real, isolado | Mesmo comportamento da produção; o CI sobe o próprio banco e confere as migrations |
+| Um incidente aberto por automação, garantido por índice único parcial | O vigia pode rodar a cada minuto sem mandar o mesmo alerta de novo |
+| Um e-mail-resumo por rodada do vigia | Dez robôs parados de madrugada geram um e-mail, não dez |
+| O cliente dos robôs só usa a biblioteca padrão | Cabe em qualquer robô Python sem instalar nada, e o monitor nunca derruba o monitorado |
 
 ## Próximos passos
 
+- [x] Alerta de automação que parou de dar sinal de vida (heartbeat)
+- [ ] Janela de funcionamento (ex.: segunda a sábado, das 7h às 23h59) para robôs contínuos
+- [ ] Acesso pela rede com HTTPS e proteção CSRF no painel
 - [ ] Fila de processamento, reprocessamento e idempotência
-- [ ] Alerta de automação que parou de dar sinal de vida (heartbeat)
 - [ ] Métricas, logs estruturados e painel no Grafana
 - [ ] Deploy contínuo em nuvem
 - [ ] Agente de IA para triagem de falhas

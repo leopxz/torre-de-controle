@@ -16,7 +16,7 @@ from torre.api.deps import (
 from torre.exceptions import AutomationNotFoundError, InvalidCredentialsError
 from torre.models import Automation, User
 from torre.repositories.dashboard import SqlAlchemyDashboardRepository
-from torre.schemas import ApiKeyCreate, AutomationUpdate
+from torre.schemas import MAX_HEARTBEAT_MIN, ApiKeyCreate, AutomationUpdate
 from torre.security import create_access_token
 from torre.services.api_keys import ApiKeyService
 from torre.services.dashboard import DashboardService, compute_health, utc_now
@@ -49,8 +49,8 @@ router = APIRouter(include_in_schema=False)
 COOKIE_SESSAO = "torre_sessao"
 LIMITE_EXECUCOES_DETALHE = 20
 ERRO_EDICAO = (
-    "Confira os campos: o intervalo vai de 1 a 10080 min (7 dias), a economia de 0 a 1440 min "
-    "e a descrição tem até 500 caracteres."
+    f"Confira os campos: o intervalo vai de 1 a {MAX_HEARTBEAT_MIN} min (8 dias), "
+    "a economia de 0 a 1440 min e a descrição tem até 500 caracteres."
 )
 
 

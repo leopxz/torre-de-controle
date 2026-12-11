@@ -97,21 +97,31 @@ def api(client: TestClient, auth_headers: dict[str, str]) -> TestClient:
     return client
 
 
-def test_api_accepts_weekly_interval_and_weekdays_only(api: TestClient) -> None:
+def test_api_accepts_weekly_interval_with_margin(api: TestClient) -> None:
+    # Semanal com 1 h de folga: 7 dias (10080) + 60 = 10140 min.
     response = api.post(
         "/automations",
         json={
             "name": "robo-semanal",
             "platform": "python",
-            "heartbeat_interval_min": 10080,
+            "heartbeat_interval_min": 10140,
             "weekdays_only": True,
         },
     )
 
     assert response.status_code == 201
     body = response.json()
-    assert body["heartbeat_interval_min"] == 10080
+    assert body["heartbeat_interval_min"] == 10140
     assert body["weekdays_only"] is True
+
+
+def test_api_accepts_the_eight_day_maximum(api: TestClient) -> None:
+    response = api.post(
+        "/automations",
+        json={"name": "robo-limite", "platform": "python", "heartbeat_interval_min": 11520},
+    )
+
+    assert response.status_code == 201
 
 
 def test_api_weekdays_only_defaults_to_false(api: TestClient) -> None:

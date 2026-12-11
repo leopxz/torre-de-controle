@@ -1,0 +1,26 @@
+<!--
+  Servico do Windows (WinSW v2) para o vigia da Torre.
+  Uso: copie o WinSW-x64.exe para a pasta de servicos com o nome torre-vigia.exe,
+  coloque este arquivo ao lado (torre-vigia.xml) e rode "torre-vigia.exe install".
+  Ajuste os caminhos para os da sua maquina. Sem acentos neste arquivo.
+  Passo a passo completo em docs/implantacao-windows.md.
+-->
+<service>
+  <id>torre-vigia</id>
+  <name>Torre de Controle - Vigia</name>
+  <description>Vigia da Torre de Controle: confere a saude das automacoes a cada 60 s e envia os alertas.</description>
+  <executable>C:\automacoes\dev\torre-de-controle\.venv\Scripts\python.exe</executable>
+  <arguments>-m torre.vigia</arguments>
+  <workingdirectory>C:\automacoes\dev\torre-de-controle</workingdirectory>
+  <env name="PYTHONUNBUFFERED" value="1"/>
+  <env name="PYTHONDONTWRITEBYTECODE" value="1"/>
+  <startmode>Automatic</startmode>
+  <depend>postgresql-x64-17</depend>
+  <onfailure action="restart" delay="10 sec"/>
+  <onfailure action="restart" delay="30 sec"/>
+  <onfailure action="restart" delay="60 sec"/>
+  <resetfailure>1 hour</resetfailure>
+  <stoptimeout>15 sec</stoptimeout>
+  <logpath>C:\automacoes\torre-servicos\logs</logpath>
+  <log mode="roll-by-size"><sizeThreshold>10240</sizeThreshold><keepFiles>8</keepFiles></log>
+</service>
