@@ -45,7 +45,7 @@ def test_create_automation_returns_201(client: TestClient) -> None:
         ("name", "ab"),
         ("platform", "excel"),
         ("heartbeat_interval_min", 0),
-        ("heartbeat_interval_min", 1441),
+        ("heartbeat_interval_min", 10081),
         ("minutes_saved_per_run", -1),
         ("minutes_saved_per_run", 1441),
     ],
@@ -152,7 +152,9 @@ def test_patch_can_clear_description(client: TestClient) -> None:
     assert response.json()["description"] is None
 
 
-@pytest.mark.parametrize("field", ["heartbeat_interval_min", "minutes_saved_per_run", "active"])
+@pytest.mark.parametrize(
+    "field", ["heartbeat_interval_min", "weekdays_only", "minutes_saved_per_run", "active"]
+)
 def test_patch_rejects_null_for_required_fields(client: TestClient, field: str) -> None:
     created = _create(client)
 

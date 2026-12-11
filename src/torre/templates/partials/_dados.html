@@ -57,7 +57,10 @@
               </td>
               <td>{{ item.automation.platform }}</td>
               <td>{{ item.last_run.started_at | hora_local if item.last_run else "—" }}</td>
-              <td>a cada {{ item.automation.heartbeat_interval_min }} min</td>
+              <td>
+                a cada {{ item.automation.heartbeat_interval_min }} min
+                {%- if item.automation.weekdays_only %} · só dias úteis{% endif %}
+              </td>
             </tr>
           {% endfor %}
         </tbody>

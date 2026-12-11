@@ -13,6 +13,9 @@ LOCAL_TZ = ZoneInfo("America/Sao_Paulo")
 # Janela do indicador de horas economizadas "nos últimos 30 dias".
 SAVINGS_WINDOW = timedelta(days=30)
 
+# datetime.weekday(): segunda = 0 ... sexta = 4, sábado = 5, domingo = 6.
+SATURDAY = 5
+
 
 class Health(StrEnum):
     """Saúde de uma automação, calculada a partir da última execução."""
@@ -82,6 +85,19 @@ def hours_saved(runs: list[Run], minutes_by_automation: dict[int, int]) -> float
     return minutes / 60
 
 
+def next_run_deadline(automation: Automation, last_run: Run) -> datetime:
+    """Até quando a próxima execução pode começar sem a automação ser considerada atrasada.
+
+    Com weekdays_only, um prazo que cairia no sábado ou no domingo (no horário de Brasília)
+    passa para segunda-feira, no mesmo horário. Feriados não entram na conta.
+    """
+    deadline = last_run.started_at + timedelta(minutes=automation.heartbeat_interval_min)
+    if automation.weekdays_only:
+        while deadline.astimezone(LOCAL_TZ).weekday() >= SATURDAY:
+            deadline += timedelta(days=1)
+    return deadline
+
+
 def compute_health(automation: Automation, last_run: Run | None, now: datetime) -> Health:
     """Regras de saúde, conferidas nesta ordem."""
     if not automation.active:
@@ -90,7 +106,7 @@ def compute_health(automation: Automation, last_run: Run | None, now: datetime) 
         return Health.NEVER_RAN
     if last_run.status == RunStatus.FAILED:
         return Health.FAILING
-    if now - last_run.started_at > timedelta(minutes=automation.heartbeat_interval_min):
+    if now > next_run_deadline(automation, last_run):
         return Health.LATE
     return Health.OK
 
