@@ -12,6 +12,10 @@ class Platform(StrEnum):
     AUTOMATION_ANYWHERE = "automation_anywhere"
 
 
+# Maior intervalo esperado aceito: 7 dias, para os robôs semanais.
+MAX_HEARTBEAT_MIN = 10080
+
+
 class AutomationCreate(BaseModel):
     """O que o cliente envia para cadastrar uma automação."""
 
@@ -20,8 +24,12 @@ class AutomationCreate(BaseModel):
     platform: Platform
     heartbeat_interval_min: int = Field(
         ge=1,
-        le=1440,
+        le=MAX_HEARTBEAT_MIN,
         description="De quantos em quantos minutos a automação deve dar sinal de vida",
+    )
+    weekdays_only: bool = Field(
+        default=False,
+        description="Se true, sábados e domingos não contam para o atraso",
     )
     minutes_saved_per_run: int = Field(
         default=0,
@@ -49,11 +57,12 @@ class AutomationUpdate(BaseModel):
     """
 
     description: str | None = Field(default=None, max_length=500)
-    heartbeat_interval_min: int | None = Field(default=None, ge=1, le=1440)
+    heartbeat_interval_min: int | None = Field(default=None, ge=1, le=MAX_HEARTBEAT_MIN)
+    weekdays_only: bool | None = None
     minutes_saved_per_run: int | None = Field(default=None, ge=0, le=1440)
     active: bool | None = None
 
-    @field_validator("heartbeat_interval_min", "minutes_saved_per_run", "active")
+    @field_validator("heartbeat_interval_min", "weekdays_only", "minutes_saved_per_run", "active")
     @classmethod
     def _reject_null(cls, value: object) -> object:
         # Não enviar o campo = "não mexa". Enviar null nestes campos não tem sentido:

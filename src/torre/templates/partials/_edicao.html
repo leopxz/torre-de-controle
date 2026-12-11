@@ -13,7 +13,7 @@
   >
     <label>
       Intervalo esperado (min)
-      <input type="number" name="intervalo" min="1" max="1440" required value="{{ valores.intervalo }}">
+      <input type="number" name="intervalo" min="1" max="10080" required value="{{ valores.intervalo }}">
     </label>
     <label>
       Economia por execução (min)
@@ -22,6 +22,10 @@
     <label class="campo-largo">
       Descrição
       <input type="text" name="descricao" maxlength="500" value="{{ valores.descricao }}">
+    </label>
+    <label class="campo-checkbox campo-largo">
+      <input type="checkbox" name="dias_uteis" value="sim" {% if valores.dias_uteis %}checked{% endif %}>
+      Só dias úteis (sábado e domingo não contam como atraso)
     </label>
     <label class="campo-checkbox campo-largo">
       <input type="checkbox" name="ativa" value="sim" {% if valores.ativa %}checked{% endif %}>

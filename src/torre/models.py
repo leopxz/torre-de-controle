@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, Text, func, text
+from sqlalchemy import DateTime, ForeignKey, Index, String, Text, false, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from torre.db import Base
@@ -19,6 +19,8 @@ class Automation(Base):
     # Minutos de trabalho manual que cada execução com sucesso poupa (uma estimativa).
     # server_default: as linhas que já existem recebem 0 quando a coluna é criada.
     minutes_saved_per_run: Mapped[int] = mapped_column(default=0, server_default="0")
+    # True: sábado e domingo não contam para o atraso (robôs que rodam de segunda a sexta).
+    weekdays_only: Mapped[bool] = mapped_column(default=False, server_default=false())
     active: Mapped[bool] = mapped_column(default=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

@@ -23,7 +23,10 @@
     </div>
     <div>
       <dt>Intervalo esperado</dt>
-      <dd>a cada {{ automation.heartbeat_interval_min }} min</dd>
+      <dd>
+        a cada {{ automation.heartbeat_interval_min }} min
+        {%- if automation.weekdays_only %} · só dias úteis{% endif %}
+      </dd>
     </div>
     <div>
       <dt>Economia por execução</dt>

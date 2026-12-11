@@ -49,7 +49,7 @@ router = APIRouter(include_in_schema=False)
 COOKIE_SESSAO = "torre_sessao"
 LIMITE_EXECUCOES_DETALHE = 20
 ERRO_EDICAO = (
-    "Confira os campos: o intervalo vai de 1 a 1440 min, a economia de 0 a 1440 min "
+    "Confira os campos: o intervalo vai de 1 a 10080 min (7 dias), a economia de 0 a 1440 min "
     "e a descrição tem até 500 caracteres."
 )
 
@@ -108,6 +108,7 @@ def _valores_da_automacao(automation: Automation) -> dict[str, object]:
     """Os valores atuais, para preencher o formulário de configurações."""
     return {
         "intervalo": str(automation.heartbeat_interval_min),
+        "dias_uteis": automation.weekdays_only,
         "minutos": str(automation.minutes_saved_per_run),
         "descricao": automation.description or "",
         "ativa": automation.active,
@@ -252,6 +253,7 @@ def automacao_editar(
     usuario: UsuarioLogadoDep,
     automations: AutomationServiceDep,
     intervalo: Annotated[str, Form()] = "",
+    dias_uteis: Annotated[str | None, Form()] = None,
     minutos: Annotated[str, Form()] = "",
     descricao: Annotated[str, Form()] = "",
     ativa: Annotated[str | None, Form()] = None,
@@ -262,6 +264,7 @@ def automacao_editar(
     # Checkbox desmarcado não é enviado pelo navegador: ausente = desmarcado.
     valores: dict[str, object] = {
         "intervalo": intervalo,
+        "dias_uteis": dias_uteis is not None,
         "minutos": minutos,
         "descricao": descricao,
         "ativa": ativa is not None,
@@ -272,6 +275,7 @@ def automacao_editar(
             {
                 "description": descricao.strip() or None,
                 "heartbeat_interval_min": intervalo,
+                "weekdays_only": dias_uteis is not None,
                 "minutes_saved_per_run": minutos,
                 "active": ativa is not None,
             }
