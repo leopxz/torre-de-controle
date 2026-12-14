@@ -1,7 +1,7 @@
-from datetime import datetime
+from datetime import datetime, time
 
-from torre.models import Run
-from torre.schemas import RunStatus
+from torre.models import Automation, Run
+from torre.schemas import ALL_DAYS, RunStatus
 from torre.services.dashboard import LOCAL_TZ, Health, duration_seconds
 
 # (classe CSS, rótulo em português). As cores são semânticas: verde, âmbar e vermelho.
@@ -12,6 +12,9 @@ HEALTH_BADGES: dict[str, tuple[str, str]] = {
     Health.NEVER_RAN: ("neutro", "Sem execuções"),
     Health.INACTIVE: ("neutro", "Inativa"),
 }
+
+# Abreviações dos dias, na ordem de datetime.weekday(): segunda = 0 ... domingo = 6.
+DAY_NAMES = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"]
 
 RUN_STATUS_BADGES: dict[str, tuple[str, str]] = {
     RunStatus.RUNNING: ("info", "Executando"),
@@ -73,3 +76,37 @@ def health_badge(health: str) -> tuple[str, str]:
 
 def run_status_badge(status: str) -> tuple[str, str]:
     return RUN_STATUS_BADGES.get(status, ("neutro", status))
+
+
+def format_days(days: list[int]) -> str:
+    """[0..6] → 'todos os dias'; [0..5] → 'seg a sáb'; [0, 2, 4] → 'seg, qua, sex'."""
+    ordered = sorted(set(days))
+    if ordered == ALL_DAYS:
+        return "todos os dias"
+    is_sequence = len(ordered) >= 3 and ordered == list(range(ordered[0], ordered[-1] + 1))
+    if is_sequence:
+        return f"{DAY_NAMES[ordered[0]]} a {DAY_NAMES[ordered[-1]]}"
+    return ", ".join(DAY_NAMES[day] for day in ordered)
+
+
+def format_window(automation: Automation) -> str:
+    """A janela de operação em texto curto. Todos os dias, o dia inteiro → '' (nada a dizer).
+
+    Exemplos: 'seg a sex'; 'seg a sáb, das 07:00 à meia-noite'; 'todos os dias, das 08:00 às 18:00'.
+    """
+    # "or": uma automação criada em memória (ainda não gravada) não tem os padrões do banco.
+    days_list = automation.active_days or ALL_DAYS
+    window_start = automation.window_start or time(0)
+    whole_day = window_start == time(0) and automation.window_end is None
+    if whole_day and sorted(set(days_list)) == ALL_DAYS:
+        return ""
+    days = format_days(days_list)
+    if whole_day:
+        return days
+    start = window_start.strftime("%H:%M")
+    end = (
+        "à meia-noite"
+        if automation.window_end is None
+        else f"às {automation.window_end.strftime('%H:%M')}"
+    )
+    return f"{days}, das {start} {end}"

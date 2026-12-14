@@ -1,7 +1,8 @@
-from datetime import datetime
+from datetime import datetime, time
 from enum import StrEnum
+from typing import Self
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 
 class Platform(StrEnum):
@@ -17,6 +18,25 @@ class Platform(StrEnum):
 # Exemplo: semanal com 1 h de folga = 10080 + 60 = 10140.
 MAX_HEARTBEAT_MIN = 11520
 
+# Dias da janela de operação, como datetime.weekday(): segunda = 0 ... domingo = 6.
+ALL_DAYS = [0, 1, 2, 3, 4, 5, 6]
+WEEKDAYS = [0, 1, 2, 3, 4]
+
+
+def normalize_days(days: list[int]) -> list[int]:
+    """Confere os dias da janela e devolve sem repetição, em ordem: [5, 0, 0] → [0, 5]."""
+    if not days:
+        raise ValueError("at least one day is required")
+    if any(day not in ALL_DAYS for day in days):
+        raise ValueError("days go from 0 (monday) to 6 (sunday)")
+    return sorted(set(days))
+
+
+def check_window(start: time, end: time | None) -> None:
+    """A janela não atravessa a meia-noite: o fim precisa vir depois do início."""
+    if end is not None and end <= start:
+        raise ValueError("window_end must be after window_start (or null for midnight)")
+
 
 class AutomationCreate(BaseModel):
     """O que o cliente envia para cadastrar uma automação."""
@@ -29,9 +49,20 @@ class AutomationCreate(BaseModel):
         le=MAX_HEARTBEAT_MIN,
         description="De quantos em quantos minutos a automação deve dar sinal de vida",
     )
-    weekdays_only: bool = Field(
-        default=False,
-        description="Se true, sábados e domingos não contam para o atraso",
+    active_days: list[int] = Field(
+        default_factory=lambda: list(ALL_DAYS),
+        description="Dias em que a automação roda: 0 = segunda ... 6 = domingo",
+        examples=[[0, 1, 2, 3, 4, 5]],
+    )
+    window_start: time = Field(
+        default=time(0),
+        description="Início da janela de operação (horário de Brasília)",
+        examples=["07:00"],
+    )
+    window_end: time | None = Field(
+        default=None,
+        description="Fim da janela (horário de Brasília). Nulo = até a meia-noite",
+        examples=[None],
     )
     minutes_saved_per_run: int = Field(
         default=0,
@@ -39,6 +70,16 @@ class AutomationCreate(BaseModel):
         le=1440,
         description="Minutos de trabalho manual que cada execução com sucesso poupa",
     )
+
+    @field_validator("active_days")
+    @classmethod
+    def _check_days(cls, value: list[int]) -> list[int]:
+        return normalize_days(value)
+
+    @model_validator(mode="after")
+    def _check_window(self) -> Self:
+        check_window(self.window_start, self.window_end)
+        return self
 
 
 class AutomationRead(AutomationCreate):
@@ -60,18 +101,32 @@ class AutomationUpdate(BaseModel):
 
     description: str | None = Field(default=None, max_length=500)
     heartbeat_interval_min: int | None = Field(default=None, ge=1, le=MAX_HEARTBEAT_MIN)
-    weekdays_only: bool | None = None
+    active_days: list[int] | None = None
+    window_start: time | None = None
+    window_end: time | None = None
     minutes_saved_per_run: int | None = Field(default=None, ge=0, le=1440)
     active: bool | None = None
 
-    @field_validator("heartbeat_interval_min", "weekdays_only", "minutes_saved_per_run", "active")
+    @field_validator(
+        "heartbeat_interval_min",
+        "active_days",
+        "window_start",
+        "minutes_saved_per_run",
+        "active",
+        mode="before",
+    )
     @classmethod
     def _reject_null(cls, value: object) -> object:
         # Não enviar o campo = "não mexa". Enviar null nestes campos não tem sentido:
-        # as colunas não aceitam nulo. Só a descrição pode ser apagada com null.
+        # as colunas não aceitam nulo. Só a descrição e o fim da janela aceitam null.
         if value is None:
             raise ValueError("this field cannot be null")
         return value
+
+    @field_validator("active_days")
+    @classmethod
+    def _check_days(cls, value: list[int] | None) -> list[int] | None:
+        return None if value is None else normalize_days(value)
 
 
 class RunStatus(StrEnum):

@@ -188,7 +188,14 @@ Start-Service torre-api, torre-vigia
 1. **Cadastre** a automação (Swagger em `http://127.0.0.1:8765/docs`, `POST /automations`).
    - `heartbeat_interval_min`: o intervalo **com folga**. Diário: `1500` (25 h). Semanal:
      `10140` (7 dias + 1 h). Nunca o valor exato: o agendador nunca começa no mesmo segundo.
-   - `weekdays_only: true` para robôs de segunda a sexta (o fim de semana não conta como atraso).
+   - **Janela de operação** (horário de Brasília): fora dela, o tempo não conta como atraso.
+     O intervalo só corre dentro da janela.
+     - `active_days`: os dias em que o robô roda, de `0` (segunda) a `6` (domingo).
+       Segunda a sexta: `[0, 1, 2, 3, 4]`. Padrão: todos os dias.
+     - `window_start` e `window_end`: o horário. `window_end` nulo = até a meia-noite.
+       Padrão: o dia inteiro. A janela não atravessa a meia-noite.
+     - Exemplo de um monitor que roda a cada 5 min, de segunda a sábado, das 07h à meia-noite:
+       `heartbeat_interval_min: 15`, `active_days: [0, 1, 2, 3, 4, 5]`, `window_start: "07:00"`.
 2. **Gere a chave** no painel (página da automação → Chaves) e guarde num cofre.
 3. **Grave a chave** na conta que roda a tarefa, sem ela aparecer na tela nem no histórico
    (copie a chave do cofre só quando o comando pedir):
@@ -196,8 +203,11 @@ Start-Service torre-api, torre-vigia
    ```powershell
    Read-Host "Copie a chave no cofre e aperte Enter"
    $chave = (Get-Clipboard | Out-String).Trim()
-   if ($chave -match '^torre_[A-Za-z0-9_-]{20,}$') {
+   # Regra exata: "torre_" + 43 caracteres = 49. Um caractere a mais ou a menos é recusado.
+   if ($chave -match '^torre_[A-Za-z0-9_-]{43}$') {
        [Environment]::SetEnvironmentVariable("TORRE_API_KEY_MEUROBO", $chave, "User")
+   } else {
+       Write-Host "Nao parece uma chave da Torre (tamanho $($chave.Length), o certo e 49)."
    }
    Remove-Variable chave
    Set-Clipboard -Value " "

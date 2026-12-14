@@ -1,20 +1,19 @@
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from enum import StrEnum
 from zoneinfo import ZoneInfo
 
 from torre.models import Automation, Run
 from torre.repositories.dashboard import DashboardRepository
-from torre.schemas import RunStatus
+from torre.schemas import ALL_DAYS, RunStatus
 
 LOCAL_TZ = ZoneInfo("America/Sao_Paulo")
 
 # Janela do indicador de horas economizadas "nos últimos 30 dias".
 SAVINGS_WINDOW = timedelta(days=30)
 
-# datetime.weekday(): segunda = 0 ... sexta = 4, sábado = 5, domingo = 6.
-SATURDAY = 5
+ONE_DAY = timedelta(days=1)
 
 
 class Health(StrEnum):
@@ -85,17 +84,67 @@ def hours_saved(runs: list[Run], minutes_by_automation: dict[int, int]) -> float
     return minutes / 60
 
 
+def _active_days(automation: Automation) -> list[int]:
+    # Uma automação criada em memória (ainda não gravada) não tem os padrões do banco.
+    return automation.active_days or ALL_DAYS
+
+
+def _window_on(automation: Automation, day: date) -> tuple[datetime, datetime]:
+    """Início e fim da janela de operação num dia, no horário de Brasília."""
+    start = datetime.combine(day, automation.window_start or time(0), tzinfo=LOCAL_TZ)
+    if automation.window_end is None:
+        end = datetime.combine(day + ONE_DAY, time(0), tzinfo=LOCAL_TZ)  # meia-noite
+    else:
+        end = datetime.combine(day, automation.window_end, tzinfo=LOCAL_TZ)
+    return start, end
+
+
+def _window_minutes_per_week(automation: Automation) -> timedelta:
+    """Quanto tempo de janela existe numa semana inteira."""
+    any_day = date(2026, 1, 5)  # uma segunda qualquer: o tamanho da janela é igual todo dia
+    start, end = _window_on(automation, any_day)
+    return (end - start) * len(set(_active_days(automation)))
+
+
 def next_run_deadline(automation: Automation, last_run: Run) -> datetime:
     """Até quando a próxima execução pode começar sem a automação ser considerada atrasada.
 
-    Com weekdays_only, um prazo que cairia no sábado ou no domingo (no horário de Brasília)
-    passa para segunda-feira, no mesmo horário. Feriados não entram na conta.
+    O intervalo só conta o tempo DENTRO da janela de operação (dias e horários, no horário de
+    Brasília). Fora dela, o relógio fica parado. Exemplos:
+
+    - Diário, seg a sex, o dia inteiro, 25 h: rodou sexta às 10h → prazo segunda às 11h
+      (o sábado e o domingo não contam).
+    - A cada 5 min, seg a sáb das 07h à meia-noite, 15 min: rodou sábado às 23h55 →
+      prazo segunda às 07h10 (5 min de sábado + 10 min de segunda).
+
+    Feriados não entram na conta.
     """
-    deadline = last_run.started_at + timedelta(minutes=automation.heartbeat_interval_min)
-    if automation.weekdays_only:
-        while deadline.astimezone(LOCAL_TZ).weekday() >= SATURDAY:
-            deadline += timedelta(days=1)
-    return deadline
+    remaining = timedelta(minutes=automation.heartbeat_interval_min)
+    cursor = last_run.started_at.astimezone(LOCAL_TZ)
+    day = cursor.date()
+    first_day = day
+    weekly = _window_minutes_per_week(automation)
+    if weekly <= timedelta(0):
+        # Janela vazia não passa na validação; se aparecer no banco, conta o tempo corrido.
+        return last_run.started_at + remaining
+
+    while True:
+        # Depois da primeira semana, cada semana inteira tem o mesmo tempo de janela:
+        # pula as semanas completas de uma vez, em vez de andar dia a dia.
+        if day == first_day + 7 * ONE_DAY and remaining > weekly:
+            whole_weeks = (remaining - timedelta(microseconds=1)) // weekly
+            remaining -= weekly * whole_weeks
+            day += 7 * ONE_DAY * whole_weeks
+
+        if day.weekday() in _active_days(automation):
+            start, end = _window_on(automation, day)
+            begin = max(cursor, start)
+            if begin < end:
+                available = end - begin
+                if remaining <= available:
+                    return (begin + remaining).astimezone(UTC)
+                remaining -= available
+        day += ONE_DAY
 
 
 def compute_health(automation: Automation, last_run: Run | None, now: datetime) -> Health:

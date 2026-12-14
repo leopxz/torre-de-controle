@@ -26,7 +26,9 @@ e as pessoas responsáveis passam a ter um único lugar para acompanhar tudo.
   cada automação, execuções recentes, edição e gestão de chaves.
 - **Vigia de saúde**: a cada 60 s confere quem está **atrasado** (não deu sinal no intervalo
   esperado) ou **falhando**, abre e encerra incidentes e manda **um e-mail-resumo por rodada**.
-- **Só dias úteis**: robôs de segunda a sexta não viram alarme falso no fim de semana.
+- **Janela de operação**: dias e horários em que cada robô deve rodar. O intervalo só conta o
+  tempo dentro da janela: um robô de segunda a sexta não vira alarme falso no fim de semana, e
+  um monitor que roda das 07h à meia-noite não vira alarme falso de madrugada.
 - **Cliente para os robôs** (`clients/torre_client.py`): só biblioteca padrão, nunca derruba o
   robô e nunca envia dados de clientes, só o tipo do erro e o local.
 - **Em produção** numa máquina Windows, como serviços sempre ligados, com backup diário

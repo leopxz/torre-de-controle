@@ -43,9 +43,9 @@ class RunService:
         run.error_message = error_message
         return self._runs.save(run)
 
-    def list_for_automation(self, automation_id: int) -> Sequence[Run]:
+    def list_for_automation(self, automation_id: int, limit: int | None = None) -> Sequence[Run]:
         self._ensure_automation_exists(automation_id)
-        return self._runs.list_by_automation(automation_id)
+        return self._runs.list_by_automation(automation_id, limit)
 
     def _ensure_automation_exists(self, automation_id: int) -> None:
         if self._automations.get(automation_id) is None:

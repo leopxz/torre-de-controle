@@ -33,9 +33,9 @@ class FakeRunRepository:
     def get(self, run_id: int) -> Run | None:
         return self.items.get(run_id)
 
-    def list_by_automation(self, automation_id: int) -> Sequence[Run]:
+    def list_by_automation(self, automation_id: int, limit: int | None = None) -> Sequence[Run]:
         runs = [r for r in self.items.values() if r.automation_id == automation_id]
-        return sorted(runs, key=lambda r: r.id, reverse=True)
+        return sorted(runs, key=lambda r: r.id, reverse=True)[:limit]
 
     def save(self, run: Run) -> Run:
         return run

@@ -153,7 +153,8 @@ def test_patch_can_clear_description(client: TestClient) -> None:
 
 
 @pytest.mark.parametrize(
-    "field", ["heartbeat_interval_min", "weekdays_only", "minutes_saved_per_run", "active"]
+    "field",
+    ["heartbeat_interval_min", "active_days", "window_start", "minutes_saved_per_run", "active"],
 )
 def test_patch_rejects_null_for_required_fields(client: TestClient, field: str) -> None:
     created = _create(client)
