@@ -23,10 +23,27 @@
       Descrição
       <input type="text" name="descricao" maxlength="500" value="{{ valores.descricao }}">
     </label>
-    <label class="campo-checkbox campo-largo">
-      <input type="checkbox" name="dias_uteis" value="sim" {% if valores.dias_uteis %}checked{% endif %}>
-      Só dias úteis (sábado e domingo não contam como atraso)
-    </label>
+    <fieldset class="janela campo-largo">
+      <legend>Janela de operação (horário de Brasília): fora dela, o tempo não conta como atraso</legend>
+      <div class="dias-semana">
+        {% for numero, nome in [("0", "seg"), ("1", "ter"), ("2", "qua"), ("3", "qui"), ("4", "sex"), ("5", "sáb"), ("6", "dom")] %}
+          <label class="campo-checkbox">
+            <input type="checkbox" name="dias" value="{{ numero }}" {% if numero in valores.dias %}checked{% endif %}>
+            {{ nome }}
+          </label>
+        {% endfor %}
+      </div>
+      <div class="horarios">
+        <label>
+          Das
+          <input type="time" name="inicio" required value="{{ valores.inicio }}">
+        </label>
+        <label>
+          Até (vazio = meia-noite)
+          <input type="time" name="fim" value="{{ valores.fim }}">
+        </label>
+      </div>
+    </fieldset>
     <label class="campo-checkbox campo-largo">
       <input type="checkbox" name="ativa" value="sim" {% if valores.ativa %}checked{% endif %}>
       Ativa (desmarque para pausar o monitoramento desta automação)

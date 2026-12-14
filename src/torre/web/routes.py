@@ -13,7 +13,11 @@ from torre.api.deps import (
     SessionDep,
     UserServiceDep,
 )
-from torre.exceptions import AutomationNotFoundError, InvalidCredentialsError
+from torre.exceptions import (
+    AutomationNotFoundError,
+    InvalidCredentialsError,
+    InvalidOperatingWindowError,
+)
 from torre.models import Automation, User
 from torre.repositories.dashboard import SqlAlchemyDashboardRepository
 from torre.schemas import MAX_HEARTBEAT_MIN, ApiKeyCreate, AutomationUpdate
@@ -27,6 +31,7 @@ from torre.web.formatters import (
     format_local_time,
     format_percent,
     format_run_duration,
+    format_window,
     health_badge,
     run_status_badge,
 )
@@ -42,6 +47,7 @@ templates.env.filters["porcentagem"] = format_percent
 templates.env.filters["hora_local"] = format_local_time
 templates.env.filters["selo_saude"] = health_badge
 templates.env.filters["selo_execucao"] = run_status_badge
+templates.env.filters["janela"] = format_window
 
 # include_in_schema=False: as páginas HTML não aparecem no Swagger, que é só da API.
 router = APIRouter(include_in_schema=False)
@@ -50,7 +56,9 @@ COOKIE_SESSAO = "torre_sessao"
 LIMITE_EXECUCOES_DETALHE = 20
 ERRO_EDICAO = (
     f"Confira os campos: o intervalo vai de 1 a {MAX_HEARTBEAT_MIN} min (8 dias), "
-    "a economia de 0 a 1440 min e a descrição tem até 500 caracteres."
+    "a economia de 0 a 1440 min e a descrição tem até 500 caracteres. "
+    "Marque pelo menos um dia, e o fim da janela precisa vir depois do início "
+    "(deixe o fim vazio para ir até a meia-noite)."
 )
 
 
@@ -108,7 +116,9 @@ def _valores_da_automacao(automation: Automation) -> dict[str, object]:
     """Os valores atuais, para preencher o formulário de configurações."""
     return {
         "intervalo": str(automation.heartbeat_interval_min),
-        "dias_uteis": automation.weekdays_only,
+        "dias": [str(day) for day in automation.active_days],
+        "inicio": automation.window_start.strftime("%H:%M"),
+        "fim": automation.window_end.strftime("%H:%M") if automation.window_end else "",
         "minutos": str(automation.minutes_saved_per_run),
         "descricao": automation.description or "",
         "ativa": automation.active,
@@ -226,7 +236,8 @@ def automacao_detalhe(
             status_code=status.HTTP_404_NOT_FOUND,
         )
 
-    execucoes = list(runs.list_for_automation(automation_id))[:LIMITE_EXECUCOES_DETALHE]
+    # O banco devolve só as mais recentes: um robô que roda a cada 5 min junta milhares.
+    execucoes = list(runs.list_for_automation(automation_id, LIMITE_EXECUCOES_DETALHE))
     ultima = execucoes[0] if execucoes else None
     return templates.TemplateResponse(
         request,
@@ -253,7 +264,9 @@ def automacao_editar(
     usuario: UsuarioLogadoDep,
     automations: AutomationServiceDep,
     intervalo: Annotated[str, Form()] = "",
-    dias_uteis: Annotated[str | None, Form()] = None,
+    dias: Annotated[list[str] | None, Form()] = None,
+    inicio: Annotated[str, Form()] = "",
+    fim: Annotated[str, Form()] = "",
     minutos: Annotated[str, Form()] = "",
     descricao: Annotated[str, Form()] = "",
     ativa: Annotated[str | None, Form()] = None,
@@ -262,9 +275,12 @@ def automacao_editar(
         return _sessao_expirada_htmx()
     automation = automations.get(automation_id)
     # Checkbox desmarcado não é enviado pelo navegador: ausente = desmarcado.
+    dias_marcados = dias or []
     valores: dict[str, object] = {
         "intervalo": intervalo,
-        "dias_uteis": dias_uteis is not None,
+        "dias": dias_marcados,
+        "inicio": inicio,
+        "fim": fim,
         "minutos": minutos,
         "descricao": descricao,
         "ativa": ativa is not None,
@@ -275,7 +291,10 @@ def automacao_editar(
             {
                 "description": descricao.strip() or None,
                 "heartbeat_interval_min": intervalo,
-                "weekdays_only": dias_uteis is not None,
+                "active_days": dias_marcados,
+                "window_start": inicio.strip() or "00:00",
+                # Fim vazio = até a meia-noite.
+                "window_end": fim.strip() or None,
                 "minutes_saved_per_run": minutos,
                 "active": ativa is not None,
             }
@@ -284,7 +303,10 @@ def automacao_editar(
         # 200 com a mensagem: o HTMX não troca o conteúdo quando a resposta é um erro.
         return _render_edicao(request, automation, valores, ERRO_EDICAO)
 
-    automations.update(automation_id, dados)
+    try:
+        automations.update(automation_id, dados)
+    except InvalidOperatingWindowError:
+        return _render_edicao(request, automation, valores, ERRO_EDICAO)
     # Deu certo: recarrega a página inteira, porque o selo de saúde pode ter mudado.
     return Response(headers={"HX-Redirect": f"/painel/automacoes/{automation_id}?salvo=1"})
 

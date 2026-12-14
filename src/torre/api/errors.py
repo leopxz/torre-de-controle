@@ -8,6 +8,7 @@ from torre.exceptions import (
     ForbiddenError,
     InvalidApiKeyError,
     InvalidCredentialsError,
+    InvalidOperatingWindowError,
     RunAlreadyFinishedError,
     RunNotFoundError,
     TorreError,
@@ -25,6 +26,7 @@ _STATUS_BY_ERROR: dict[type[TorreError], int] = {
     InvalidCredentialsError: status.HTTP_401_UNAUTHORIZED,
     InvalidApiKeyError: status.HTTP_401_UNAUTHORIZED,
     ForbiddenError: status.HTTP_403_FORBIDDEN,
+    InvalidOperatingWindowError: status.HTTP_422_UNPROCESSABLE_CONTENT,
 }
 
 

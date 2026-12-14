@@ -18,6 +18,13 @@ class AutomationNameConflictError(TorreError):
         self.name = name
 
 
+class InvalidOperatingWindowError(TorreError):
+    """A janela de operação ficaria inválida (o fim antes do início)."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+
+
 class RunNotFoundError(TorreError):
     """A execução procurada não existe."""
 

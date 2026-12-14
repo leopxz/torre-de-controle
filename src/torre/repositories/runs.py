@@ -14,7 +14,7 @@ class RunRepository(Protocol):
 
     def get(self, run_id: int) -> Run | None: ...
 
-    def list_by_automation(self, automation_id: int) -> Sequence[Run]: ...
+    def list_by_automation(self, automation_id: int, limit: int | None = None) -> Sequence[Run]: ...
 
     def save(self, run: Run) -> Run: ...
 
@@ -34,8 +34,11 @@ class SqlAlchemyRunRepository:
     def get(self, run_id: int) -> Run | None:
         return self._session.get(Run, run_id)
 
-    def list_by_automation(self, automation_id: int) -> Sequence[Run]:
+    def list_by_automation(self, automation_id: int, limit: int | None = None) -> Sequence[Run]:
+        """As mais recentes primeiro. Com limit, o banco devolve só essas (e não todas)."""
         statement = select(Run).where(Run.automation_id == automation_id).order_by(Run.id.desc())
+        if limit is not None:
+            statement = statement.limit(limit)
         return self._session.scalars(statement).all()
 
     def save(self, run: Run) -> Run:

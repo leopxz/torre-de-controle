@@ -106,6 +106,26 @@ def test_list_runs_returns_newest_first(client: TestClient) -> None:
     assert [run["id"] for run in response.json()] == [second, first]
 
 
+def test_list_runs_with_limit_returns_only_the_newest(client: TestClient) -> None:
+    automation_id = _create_automation(client)
+    robot = _robot_headers(client, automation_id)
+    ids = [_start_run(client, automation_id, robot) for _ in range(3)]
+
+    response = client.get(f"/automations/{automation_id}/runs", params={"limit": 2})
+
+    assert response.status_code == 200
+    assert [run["id"] for run in response.json()] == [ids[2], ids[1]]
+
+
+@pytest.mark.parametrize("limit", [0, 1001])
+def test_list_runs_rejects_limit_out_of_range(client: TestClient, limit: int) -> None:
+    automation_id = _create_automation(client)
+
+    response = client.get(f"/automations/{automation_id}/runs", params={"limit": limit})
+
+    assert response.status_code == 422
+
+
 # --- Autenticação e autorização do robô ---
 
 

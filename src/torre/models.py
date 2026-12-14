@@ -1,6 +1,17 @@
-from datetime import datetime
+from datetime import datetime, time
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, Text, false, func, text
+from sqlalchemy import (
+    DateTime,
+    ForeignKey,
+    Index,
+    SmallInteger,
+    String,
+    Text,
+    Time,
+    func,
+    text,
+)
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
 
 from torre.db import Base
@@ -19,8 +30,16 @@ class Automation(Base):
     # Minutos de trabalho manual que cada execução com sucesso poupa (uma estimativa).
     # server_default: as linhas que já existem recebem 0 quando a coluna é criada.
     minutes_saved_per_run: Mapped[int] = mapped_column(default=0, server_default="0")
-    # True: sábado e domingo não contam para o atraso (robôs que rodam de segunda a sexta).
-    weekdays_only: Mapped[bool] = mapped_column(default=False, server_default=false())
+    # Janela de operação: em que dias e horários a automação deve rodar. Fora dela, o tempo
+    # não conta para o atraso. Dias: segunda = 0 ... domingo = 6 (como datetime.weekday()).
+    active_days: Mapped[list[int]] = mapped_column(
+        ARRAY(SmallInteger),
+        default=lambda: [0, 1, 2, 3, 4, 5, 6],
+        server_default="{0,1,2,3,4,5,6}",
+    )
+    # Horário de Brasília. window_end nulo = até a meia-noite (o fim do dia).
+    window_start: Mapped[time] = mapped_column(Time, default=time(0), server_default="00:00")
+    window_end: Mapped[time | None] = mapped_column(Time)
     active: Mapped[bool] = mapped_column(default=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

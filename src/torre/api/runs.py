@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends, status
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query, status
 
 from torre.api.deps import CurrentApiKeyDep, RunServiceDep, get_current_user
 from torre.schemas import RunFail, RunRead
@@ -50,5 +52,12 @@ def fail_run(
     summary="Lista as execuções de uma automação (pessoa, com login)",
     dependencies=[Depends(get_current_user)],
 )
-def list_runs(automation_id: int, service: RunServiceDep) -> list[RunRead]:
-    return [RunRead.model_validate(run) for run in service.list_for_automation(automation_id)]
+def list_runs(
+    automation_id: int,
+    service: RunServiceDep,
+    limit: Annotated[
+        int | None, Query(ge=1, le=1000, description="Só as N mais recentes. Sem limit: todas")
+    ] = None,
+) -> list[RunRead]:
+    runs = service.list_for_automation(automation_id, limit)
+    return [RunRead.model_validate(run) for run in runs]

@@ -207,6 +207,13 @@ def test_automation_page_not_found(client: TestClient, user: User, user_password
 
 # --- Edição pela tela ---
 
+# O que o formulário envia com a janela padrão: todos os dias marcados, das 00:00, fim vazio.
+JANELA_PADRAO: dict[str, object] = {
+    "dias": ["0", "1", "2", "3", "4", "5", "6"],
+    "inicio": "00:00",
+    "fim": "",
+}
+
 
 def test_edit_automation_saves_and_reloads_the_page(
     client: TestClient, session: Session, user: User, user_password: str
@@ -221,7 +228,8 @@ def test_edit_automation_saves_and_reloads_the_page(
             "minutos": "12",
             "descricao": "Envia um e-mail fictício",
             "ativa": "sim",
-        },
+        }
+        | JANELA_PADRAO,
     )
 
     assert response.headers["HX-Redirect"] == f"/painel/automacoes/{automation.id}?salvo=1"
@@ -240,7 +248,7 @@ def test_edit_with_invalid_values_shows_error_and_keeps_input(
 
     response = client.post(
         f"/painel/automacoes/{automation.id}/editar",
-        data={"intervalo": "0", "minutos": "5", "ativa": "sim"},
+        data={"intervalo": "0", "minutos": "5", "ativa": "sim"} | JANELA_PADRAO,
     )
 
     assert response.status_code == 200  # 200 de propósito: o HTMX não troca respostas de erro
@@ -258,7 +266,8 @@ def test_unchecking_active_pauses_the_automation(
 
     # Sem o campo "ativa": é o que o navegador envia com o checkbox desmarcado.
     client.post(
-        f"/painel/automacoes/{automation.id}/editar", data={"intervalo": "60", "minutos": "0"}
+        f"/painel/automacoes/{automation.id}/editar",
+        data={"intervalo": "60", "minutos": "0"} | JANELA_PADRAO,
     )
     page = client.get(f"/painel/automacoes/{automation.id}")
 
@@ -282,7 +291,8 @@ def test_edit_without_session_asks_htmx_to_redirect(client: TestClient, session:
     automation = _create_automation(session)
 
     response = client.post(
-        f"/painel/automacoes/{automation.id}/editar", data={"intervalo": "30", "minutos": "0"}
+        f"/painel/automacoes/{automation.id}/editar",
+        data={"intervalo": "30", "minutos": "0"} | JANELA_PADRAO,
     )
 
     assert response.headers["HX-Redirect"] == "/login"

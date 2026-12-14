@@ -25,7 +25,8 @@
       <dt>Intervalo esperado</dt>
       <dd>
         a cada {{ automation.heartbeat_interval_min }} min
-        {%- if automation.weekdays_only %} · só dias úteis{% endif %}
+        {%- set janela = automation | janela %}
+        {%- if janela %} · {{ janela }}{% endif %}
       </dd>
     </div>
     <div>
