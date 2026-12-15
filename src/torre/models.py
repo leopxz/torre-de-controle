@@ -75,6 +75,8 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(255), unique=True)
     full_name: Mapped[str] = mapped_column(String(100))
     password_hash: Mapped[str] = mapped_column(String(255))
+    # "admin" faz tudo; "viewer" só consulta (painel e API de leitura).
+    role: Mapped[str] = mapped_column(String(20), default="admin", server_default="admin")
     is_active: Mapped[bool] = mapped_column(default=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

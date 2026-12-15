@@ -290,3 +290,5 @@ input:focus { outline: 2px solid var(--destaque); border-color: transparent; }
 .chave-linha { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
 .chave-linha code { font-size: 14px; word-break: break-all; }
+
+.perfil-leitura { font-size: 13px; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--borda); color: var(--texto-suave); }

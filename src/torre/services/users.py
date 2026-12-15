@@ -1,7 +1,7 @@
 from torre.exceptions import InvalidCredentialsError, UserEmailConflictError, UserNotFoundError
 from torre.models import User
 from torre.repositories.users import UserRepository
-from torre.schemas import UserCreate
+from torre.schemas import UserCreate, UserRole
 from torre.security import DUMMY_HASH, decode_access_token, hash_password, verify_password
 
 
@@ -19,8 +19,17 @@ class UserService:
             email=email,
             full_name=data.full_name,
             password_hash=hash_password(data.password),
+            role=data.role.value,
         )
         return self._repository.add(user)
+
+    def change_role(self, email: str, role: UserRole) -> User:
+        """Troca o tipo de acesso de alguém (uso administrativo, pela linha de comando)."""
+        user = self._repository.get_by_email(email.strip().lower())
+        if user is None:
+            raise UserNotFoundError(email)
+        user.role = role.value
+        return self._repository.save(user)
 
     def change_password(self, email: str, new_password: str) -> User:
         """Troca a senha de alguém (uso administrativo, pela linha de comando)."""

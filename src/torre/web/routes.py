@@ -20,7 +20,7 @@ from torre.exceptions import (
 )
 from torre.models import Automation, User
 from torre.repositories.dashboard import SqlAlchemyDashboardRepository
-from torre.schemas import MAX_HEARTBEAT_MIN, ApiKeyCreate, AutomationUpdate
+from torre.schemas import MAX_HEARTBEAT_MIN, ApiKeyCreate, AutomationUpdate, UserRole
 from torre.security import create_access_token
 from torre.services.api_keys import ApiKeyService
 from torre.services.dashboard import DashboardService, compute_health, utc_now
@@ -48,6 +48,7 @@ templates.env.filters["hora_local"] = format_local_time
 templates.env.filters["selo_saude"] = health_badge
 templates.env.filters["selo_execucao"] = run_status_badge
 templates.env.filters["janela"] = format_window
+templates.env.globals["pode_editar"] = lambda usuario: pode_editar(usuario)
 
 # include_in_schema=False: as páginas HTML não aparecem no Swagger, que é só da API.
 router = APIRouter(include_in_schema=False)
@@ -70,6 +71,11 @@ def usuario_logado(request: Request, service: UserServiceDep) -> User | None:
     return service.get_by_access_token(token)
 
 
+def pode_editar(usuario: User | None) -> bool:
+    """Só administradores alteram algo. Somente leitura vê o painel, sem os controles."""
+    return usuario is not None and usuario.role == UserRole.ADMIN
+
+
 def get_dashboard_service(session: SessionDep) -> DashboardService:
     """Monta o service do painel com o repositório real."""
     return DashboardService(SqlAlchemyDashboardRepository(session))
@@ -86,6 +92,14 @@ def _ir_para_login() -> RedirectResponse:
 def _sessao_expirada_htmx() -> Response:
     """Para pedidos do HTMX: manda o navegador inteiro para a página de login."""
     return Response(headers={"HX-Redirect": "/login"})
+
+
+def _somente_leitura_htmx() -> Response:
+    """Um login somente leitura tentou alterar algo: nada muda.
+
+    Os botões nem aparecem para ele; isto protege quem chamar a rota direto.
+    """
+    return Response("Seu login é somente leitura.", status_code=status.HTTP_403_FORBIDDEN)
 
 
 def _render_chaves(
@@ -247,7 +261,8 @@ def automacao_detalhe(
             "automation": automation,
             "saude": compute_health(automation, ultima, utc_now()),
             "execucoes": execucoes,
-            "chaves": api_keys.list_for_automation(automation_id),
+            # Somente leitura não recebe nem os prefixos das chaves.
+            "chaves": api_keys.list_for_automation(automation_id) if pode_editar(usuario) else [],
             "nova_chave": None,
             "erro": None,
             "valores": _valores_da_automacao(automation),
@@ -273,6 +288,8 @@ def automacao_editar(
 ) -> Response:
     if usuario is None:
         return _sessao_expirada_htmx()
+    if not pode_editar(usuario):
+        return _somente_leitura_htmx()
     automation = automations.get(automation_id)
     # Checkbox desmarcado não é enviado pelo navegador: ausente = desmarcado.
     dias_marcados = dias or []
@@ -322,6 +339,8 @@ def chave_gerar(
 ) -> Response:
     if usuario is None:
         return _sessao_expirada_htmx()
+    if not pode_editar(usuario):
+        return _somente_leitura_htmx()
     automation = automations.get(automation_id)
     try:
         # O schema da API valida o nome (de 3 a 100 caracteres): a regra fica num lugar só.
@@ -352,6 +371,8 @@ def chave_revogar(
 ) -> Response:
     if usuario is None:
         return _sessao_expirada_htmx()
+    if not pode_editar(usuario):
+        return _somente_leitura_htmx()
     automation = automations.get(automation_id)
     api_keys.revoke(api_key_id)
     return _render_chaves(request, automation, api_keys)

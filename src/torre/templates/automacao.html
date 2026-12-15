@@ -53,9 +53,11 @@
   {% endif %}
 </section>
 
-{% include "partials/_edicao.html" %}
+{% if pode_editar(usuario) %}
+  {% include "partials/_edicao.html" %}
 
-{% include "partials/_chaves.html" %}
+  {% include "partials/_chaves.html" %}
+{% endif %}
 
 <section class="cartao">
   <h2>Últimas execuções</h2>

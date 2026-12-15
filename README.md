@@ -20,6 +20,8 @@ e as pessoas responsáveis passam a ter um único lugar para acompanhar tudo.
 - **Cadastro de automações**, com validação e nome único.
 - **Registro de execuções** com uma máquina de estados: `running → succeeded` ou `running → failed`.
 - **Login de pessoas** com JWT e senhas guardadas em hash Argon2.
+- **Dois tipos de acesso**: administrador (cadastra, edita, gera e revoga chaves) e somente
+  leitura (vê o painel e consulta a API; qualquer alteração recebe 403).
 - **API keys para robôs**, uma por automação, guardadas só como hash SHA-256.
 - **Autorização por escopo**: a chave de uma automação não consegue agir sobre outra (403).
 - **Painel web** (FastAPI + Jinja2 + HTMX): indicadores do dia, horas economizadas, saúde de
@@ -63,7 +65,7 @@ O código é dividido em camadas, e cada uma só conhece a de baixo:
 | Banco | PostgreSQL 17, SQLAlchemy 2.0, Alembic |
 | Segurança | JWT (PyJWT), Argon2 (pwdlib), API keys com SHA-256 |
 | Painel | Jinja2, HTMX, CSS próprio |
-| Qualidade | pytest (200 testes), mypy (strict), ruff |
+| Qualidade | pytest (258 testes), mypy (strict), ruff |
 | Infra | GitHub Actions; produção em Windows Server com WinSW |
 
 ## Como rodar
