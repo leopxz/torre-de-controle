@@ -154,12 +154,23 @@ class RunRead(BaseModel):
     error_message: str | None
 
 
+class UserRole(StrEnum):
+    """O que a pessoa pode fazer na Torre."""
+
+    ADMIN = "admin"  # cadastra, edita, pausa, gera e revoga chaves
+    VIEWER = "viewer"  # só consulta: painel e API de leitura
+
+
+ROLE_LABELS = {UserRole.ADMIN: "administrador", UserRole.VIEWER: "somente leitura"}
+
+
 class UserCreate(BaseModel):
     """Dados para cadastrar uma pessoa."""
 
     email: EmailStr
     full_name: str = Field(min_length=3, max_length=100)
     password: str = Field(min_length=8, max_length=128)
+    role: UserRole = UserRole.ADMIN
 
 
 class PasswordReset(BaseModel):
@@ -176,6 +187,7 @@ class UserRead(BaseModel):
     id: int
     email: EmailStr
     full_name: str
+    role: UserRole
     is_active: bool
     created_at: datetime
 

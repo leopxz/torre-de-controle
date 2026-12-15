@@ -5,12 +5,13 @@ from fastapi.security import APIKeyHeader, OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
 from torre.db import get_session
-from torre.exceptions import InvalidApiKeyError
+from torre.exceptions import ForbiddenError, InvalidApiKeyError
 from torre.models import ApiKey, User
 from torre.repositories.api_keys import SqlAlchemyApiKeyRepository
 from torre.repositories.automations import SqlAlchemyAutomationRepository
 from torre.repositories.runs import SqlAlchemyRunRepository
 from torre.repositories.users import SqlAlchemyUserRepository
+from torre.schemas import UserRole
 from torre.services.api_keys import ApiKeyService
 from torre.services.automations import AutomationService
 from torre.services.runs import RunService
@@ -71,6 +72,13 @@ def get_current_user(
     return user
 
 
+def get_current_admin(user: Annotated[User, Depends(get_current_user)]) -> User:
+    """Só deixa passar administradores. Um login somente leitura recebe 403."""
+    if user.role != UserRole.ADMIN:
+        raise ForbiddenError("This user is read-only")
+    return user
+
+
 def get_current_api_key(
     raw_key: Annotated[str | None, Depends(api_key_header)],
     service: ApiKeyServiceDep,
@@ -82,4 +90,5 @@ def get_current_api_key(
 
 
 CurrentUserDep = Annotated[User, Depends(get_current_user)]
+CurrentAdminDep = Annotated[User, Depends(get_current_admin)]
 CurrentApiKeyDep = Annotated[ApiKey, Depends(get_current_api_key)]

@@ -98,6 +98,10 @@ funcionam num PowerShell **como administrador**.
 .\.venv\Scripts\python.exe -m torre.cli create-user
 ```
 
+O comando pergunta o **tipo de acesso**: `1` (ou Enter) = administrador, que cadastra, edita
+e gera chaves; `2` = somente leitura, que só vê o painel e consulta a API. Para trocar depois:
+`.\.venv\Scripts\python.exe -m torre.cli set-role`.
+
 Esqueceu a senha? `.\.venv\Scripts\python.exe -m torre.cli reset-password`.
 
 ## 5. Serviços do Windows (WinSW)

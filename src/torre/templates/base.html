@@ -13,6 +13,9 @@
     {% if usuario %}
       <div class="sessao">
         <span>{{ usuario.full_name }}</span>
+        {% if not pode_editar(usuario) %}
+          <span class="perfil-leitura">somente leitura</span>
+        {% endif %}
         <form method="post" action="/logout">
           <button type="submit" class="botao-secundario">Sair</button>
         </form>

@@ -1,9 +1,10 @@
 from fastapi import APIRouter, Depends, status
 
-from torre.api.deps import AutomationServiceDep, get_current_user
+from torre.api.deps import AutomationServiceDep, get_current_admin, get_current_user
 from torre.schemas import AutomationCreate, AutomationRead, AutomationUpdate
 
 # Toda rota deste router exige login: a dependência roda antes de cada uma.
+# As que alteram algo exigem, além disso, um administrador (somente leitura recebe 403).
 router = APIRouter(
     prefix="/automations",
     tags=["automations"],
@@ -11,7 +12,12 @@ router = APIRouter(
 )
 
 
-@router.post("", status_code=status.HTTP_201_CREATED, summary="Cadastra uma automação")
+@router.post(
+    "",
+    status_code=status.HTTP_201_CREATED,
+    summary="Cadastra uma automação",
+    dependencies=[Depends(get_current_admin)],
+)
 def create_automation(payload: AutomationCreate, service: AutomationServiceDep) -> AutomationRead:
     return AutomationRead.model_validate(service.create(payload))
 
@@ -26,7 +32,11 @@ def get_automation(automation_id: int, service: AutomationServiceDep) -> Automat
     return AutomationRead.model_validate(service.get(automation_id))
 
 
-@router.patch("/{automation_id}", summary="Altera uma automação (só os campos enviados)")
+@router.patch(
+    "/{automation_id}",
+    summary="Altera uma automação (só os campos enviados)",
+    dependencies=[Depends(get_current_admin)],
+)
 def update_automation(
     automation_id: int, payload: AutomationUpdate, service: AutomationServiceDep
 ) -> AutomationRead:
@@ -37,6 +47,7 @@ def update_automation(
     "/{automation_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Exclui uma automação",
+    dependencies=[Depends(get_current_admin)],
 )
 def delete_automation(automation_id: int, service: AutomationServiceDep) -> None:
     service.delete(automation_id)

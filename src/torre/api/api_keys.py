@@ -1,10 +1,11 @@
 from fastapi import APIRouter, Depends, status
 
-from torre.api.deps import ApiKeyServiceDep, get_current_user
+from torre.api.deps import ApiKeyServiceDep, get_current_admin
 from torre.schemas import ApiKeyCreate, ApiKeyCreated, ApiKeyRead
 
-# Gerenciar chaves é coisa de pessoa: todas as rotas exigem login.
-router = APIRouter(tags=["api-keys"], dependencies=[Depends(get_current_user)])
+# Gerenciar chaves é coisa de administrador: todas as rotas exigem login de administrador.
+# Um login somente leitura não vê nem os prefixos das chaves.
+router = APIRouter(tags=["api-keys"], dependencies=[Depends(get_current_admin)])
 
 
 @router.post(
